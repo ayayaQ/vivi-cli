@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { createTestRenderer } from '@opentui/core/testing'
 import { TextareaRenderable } from '@opentui/core'
-import { OpenTuiIO, getSlashCommandCompletions } from '../src/tui.js'
+import { OpenTuiIO, getSlashCommandCompletions } from '../src/terminal/tui/tui.js'
 const instances: OpenTuiIO[] = []
 afterEach(() => { for (const io of instances.splice(0)) io.close() })
 async function fixture() {

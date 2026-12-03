@@ -6,9 +6,9 @@ import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
 import type { AgentResult, HistoryMessage } from '@ayayaq/vivi'
-import { getSlashCommandCompletions, OpenTuiIO, SLASH_COMMANDS, TUI_THEME } from '../src/tui.js'
-import { newSession } from '../src/session.js'
-import { WindowsInputDecoder } from '../src/windows-input.js'
+import { getSlashCommandCompletions, OpenTuiIO, SLASH_COMMANDS, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
+import { WindowsInputDecoder } from '../src/terminal/windows-input.js'
 
 const fixtures: { io: OpenTuiIO; setup: TestRendererSetup }[] = []
 afterEach(async () => {

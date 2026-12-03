@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { McpManager, mcpStartDisclosure } from '../dist/mcp-manager.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { McpManager, mcpStartDisclosure } from '../dist/mcp/mcp-manager.js'
 
 const signal = () => new AbortController().signal
 const endpoint = 'https://mcp.example.test/auto'

@@ -2,8 +2,8 @@
 import { expect, test } from 'bun:test'
 import { TextareaRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import { createWindowsInputBridge } from '../src/windows-input.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { createWindowsInputBridge } from '../src/terminal/windows-input.js'
 import { conptyFixture } from './helpers/conpty-fixture.mjs'
 
 async function fixture(status = 1) {

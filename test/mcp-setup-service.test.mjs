@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { McpConfigCommitError, McpConfigStore, mcpDigest } from '../dist/mcp-config.js'
-import { McpConfigurationChangeError, McpManager } from '../dist/mcp-manager.js'
-import { McpSetupService } from '../dist/mcp-setup.js'
+import { McpConfigCommitError, McpConfigStore, mcpDigest } from '../dist/mcp/mcp-config.js'
+import { McpConfigurationChangeError, McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpSetupService } from '../dist/mcp/mcp-setup.js'
 
 const signal = () => new AbortController().signal
 const http = (id = 'docs') => ({ transport: 'http', id, label: 'Docs', endpoint: `https://${id}.example.test/mcp`,

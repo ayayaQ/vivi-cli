@@ -4,10 +4,10 @@ import { ScrollBoxRenderable, TextareaRenderable, TextRenderable } from '@opentu
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { QuestionRequest, QuestionResponse } from '@ayayaq/vivi/extensions/questions'
-import { OpenTuiIO } from '../src/tui.js'
-import { TerminalIO } from '../src/terminal.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { TerminalIO } from '../src/terminal/terminal.js'
 import { PassThrough } from 'node:stream'
-import { newSession } from '../src/session.js'
+import { newSession } from '../src/conversation/session.js'
 
 const fixtures: OpenTuiIO[] = []
 afterEach(() => { for (const io of fixtures.splice(0)) io.close() })

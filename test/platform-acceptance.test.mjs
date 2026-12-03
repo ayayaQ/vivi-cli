@@ -63,7 +63,7 @@ test('Node no-TUI loader blocks native routes before resolution and allows publi
   let calls = 0
   const next = async value => { calls++; return { url: value } }
   for (const specifier of ['@opentui/core', '@opentui/core/testing', 'web-tree-sitter',
-    'web-tree-sitter/subpath', './tui.js', 'file:///C:/package/dist/tui.js', './tui.js?cache=1']) {
+    'web-tree-sitter/subpath', './tui.js', 'file:///C:/package/dist/terminal/tui/tui.js', './tui.js?cache=1']) {
     await assert.rejects(resolve(specifier, {}, next), /native TUI/)
   }
   assert.equal(calls, 0)

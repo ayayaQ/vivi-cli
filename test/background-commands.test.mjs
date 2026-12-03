@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream'
 import { mkdtemp, rm, writeFile, readFile, realpath, access } from 'node:fs/promises'
 import { join, delimiter } from 'node:path'
 import { tmpdir } from 'node:os'
-import { TrustedCommandWorkspace, COMMAND_LIMITS, createCommandExtension } from '../dist/commands.js'
+import { TrustedCommandWorkspace, COMMAND_LIMITS, createCommandExtension } from '../dist/commands/commands.js'
 import { createToolRegistry } from '@ayayaq/vivi/extensions'
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))

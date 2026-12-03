@@ -54,8 +54,8 @@ export async function runSyntheticAcceptance(candidateSha) {
     platform: process.platform, arch: process.arch, node: process.version }
   const checks = Object.fromEntries((await import('./platform-acceptance.mjs')).syntheticChecks.map(name => [name, false]))
   syntheticAcceptanceEvidence({ binding, generatedAt: new Date().toISOString(), checks })
-  const { NativeCredentialStore } = await import('../dist/credentials.js')
-  const { ChatGptAuthStore, chatGptAccountId } = await import('../dist/chatgpt-auth-store.js')
+  const { NativeCredentialStore } = await import('../dist/state/credentials.js')
+  const { ChatGptAuthStore, chatGptAccountId } = await import('../dist/chatgpt/chatgpt-auth-store.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-a8-synthetic-'))
   try {
     const backend = fakeCredentialBackend(process.platform)

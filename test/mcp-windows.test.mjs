@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { PassThrough } from 'node:stream'
 import { gunzipSync } from 'node:zlib'
 import { test } from 'node:test'
-import { launchWindowsMcp } from '../dist/mcp-windows.js'
+import { launchWindowsMcp } from '../dist/mcp/mcp-windows.js'
 
 const input = Object.freeze({
   executable: 'C:\\Program Files\\Example\\tool.exe',

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { win32 } from 'node:path';
 import { CREDENTIAL_PROCESS_TIMEOUT_MS, MAX_API_KEY_LENGTH, MAX_CREDENTIAL_OUTPUT_BYTES,
   MAX_WINDOWS_CREDENTIAL_BYTES,
-  NativeCredentialStore, createCredentialStore, runCredentialCommand, validateApiKey } from '../dist/credentials.js';
+  NativeCredentialStore, createCredentialStore, runCredentialCommand, validateApiKey } from '../dist/state/credentials.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 10000 }, fn);
 const fakeKey = 'fake-api-key-for-tests-only';

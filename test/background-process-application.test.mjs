@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { main } from '../dist/main.js'
-import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands.js'
-import { documentedOpenAIModel } from '../dist/models.js'
+import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands/commands.js'
+import { documentedOpenAIModel } from '../dist/providers/models.js'
 
 for (const navigation of ['/new', '/provider']) test(`${navigation} drains background jobs before the next composer and revokes obsolete controls`, async t => {
   const root = await mkdtemp(join(tmpdir(), 'vivi-process-app-')), stateDirectory = join(root, 'state')

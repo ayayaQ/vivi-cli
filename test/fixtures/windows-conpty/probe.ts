@@ -3,9 +3,9 @@
 // No provider, user session, desktop, physical keyboard or clipboard is opened.
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pasteText } from './protocol.mjs'
+import { conptySourcePaths } from './source-layout.mjs'
 
 const [repository, prefix] = process.argv.slice(2)
 if (!repository || !prefix) process.exit(2)
@@ -25,12 +25,13 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) process.exit(2)
 
 loading('load-parser')
 const { StdinParser } = await import(pathToFileURL(Bun.resolveSync('@opentui/core', repository)).href)
+const sources = conptySourcePaths(repository)
 loading('load-decoder')
-const { WindowsInputDecoder } = await import(pathToFileURL(resolve(repository, 'src/windows-input.ts')).href)
+const { WindowsInputDecoder } = await import(pathToFileURL(sources.decoder).href)
 loading('load-diagnostic')
-const { inputProbe } = await import(pathToFileURL(resolve(repository, 'src/input-diagnostic.ts')).href)
+const { inputProbe } = await import(pathToFileURL(sources.diagnostic).href)
 loading('load-tui')
-const { OpenTuiIO } = await import(pathToFileURL(resolve(repository, 'src/tui.ts')).href)
+const { OpenTuiIO } = await import(pathToFileURL(sources.tui).href)
 const originalRaw = process.stdin.isRaw === true
 const originalFlowing = process.stdin.readableFlowing === true
 const controls = { query: 0, enable: 0, disable: 0 }

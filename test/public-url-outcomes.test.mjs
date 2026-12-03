@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { FilePublicUrlOutcomeStore, validatePublicUrlOutcomes, reconcilePublicUrlOutcomes,
-  cliPublicUrlRecordOutcome, publicUrlOutcomeResult, unattemptedPublicUrlResult, MAX_PUBLIC_URL_OUTCOME_ROWS } from '../dist/public-url-outcomes.js'
+  cliPublicUrlRecordOutcome, publicUrlOutcomeResult, unattemptedPublicUrlResult, MAX_PUBLIC_URL_OUTCOME_ROWS } from '../dist/web/public-url-outcomes.js'
 import { mcpDigest } from '@ayayaq/vivi/extensions/mcp'
 
 const sessionId = randomUUID(), runId = randomUUID()

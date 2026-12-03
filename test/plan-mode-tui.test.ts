@@ -3,9 +3,9 @@ import { afterEach, expect, test } from 'bun:test'
 import { TextareaRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import { CliHost } from '../src/host.js'
-import { OpenTuiIO } from '../src/tui.js'
-import { newSession } from '../src/session.js'
-import { cycleApprovalMode, selectApprovalMode } from '../src/terminal.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
+import { cycleApprovalMode, selectApprovalMode } from '../src/terminal/terminal.js'
 
 const active: { io: OpenTuiIO; host: CliHost }[] = []
 afterEach(async () => { for (const { io, host } of active.splice(0)) { io.close(); await host.shutdown() } })

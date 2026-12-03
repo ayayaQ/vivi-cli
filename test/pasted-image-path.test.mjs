@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { pastedImagePath, readPastedImagePath } from '../dist/pasted-image-path.js'
-import { IMAGE_LIMITS } from '../dist/image-assets.js'
+import { pastedImagePath, readPastedImagePath } from '../dist/images/pasted-image-path.js'
+import { IMAGE_LIMITS } from '../dist/images/image-assets.js'
 
 test('pasted image paths preserve spaces and Windows separators with either quote style', () => {
   const path = String.raw`C:\Users\joshm\Pictures\Screenshots\Screenshot 2026-11-09 012911.png`

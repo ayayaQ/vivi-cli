@@ -5,8 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore, newSession, validateSession, MAX_HISTORY_MESSAGES } from '../dist/session.js'
-import { formatContextDetails, formatContextStatus } from '../dist/context-status.js'
+import { FileSessionStore, newSession, validateSession, MAX_HISTORY_MESSAGES } from '../dist/conversation/session.js'
+import { formatContextDetails, formatContextStatus } from '../dist/conversation/context-status.js'
 
 const settings = { provider: 'openai', model: 'offline-context' }
 const counts = { inputTokens: 9999, outputTokens: 3, totalTokens: 10002 }
@@ -247,7 +247,7 @@ test('a newly known credential invalidates only the unsafe derived summary acros
 })
 
 test('failed local remeasurement clears host occupancy and eligibility instead of exposing stale details', async () => {
-  const { refreshChatContext } = await import('../dist/terminal.js')
+  const { refreshChatContext } = await import('../dist/terminal/terminal.js')
   let fail = false
   const host = new CliHost({ session: newSession(settings), store: store(), provider: provider(), enableTools: false, enableMemory: true,
     memory: { addSecrets() {}, async drain() {}, async list() { if (fail) throw new Error('Offline memory'); return { revision: 'one', memories: [] } } } })
@@ -259,7 +259,7 @@ test('failed local remeasurement clears host occupancy and eligibility instead o
 })
 
 test('manual memory commits and restored command proposals invalidate previous request occupancy', async t => {
-  const { FileMemoryStore } = await import('../dist/memory.js')
+  const { FileMemoryStore } = await import('../dist/state/memory.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-context-live-prefix-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const host = new CliHost({ session: newSession(settings), store: store(), provider: provider(), enableMemory: true, enableTools: false,

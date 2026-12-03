@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { inputProbe, formatInputDiagnostic, runInputDiagnostic } from '../dist/input-diagnostic.js'
+import { inputProbe, formatInputDiagnostic, runInputDiagnostic } from '../dist/terminal/input-diagnostic.js'
 import { main } from '../dist/main.js'
 
 const key = (name, extra = {}) => ({ name, shift: false, ctrl: false, meta: false, eventType: 'press', source: 'raw', ...extra })
@@ -60,7 +60,7 @@ for (const flag of ['OTUI_DEBUG', 'OTUI_DEBUG_FFI', 'OTUI_TRACE_FFI', 'OTUI_DUMP
   test(`isolated diagnostic rejects ${flag} before native imports and creates no files`, async t => {
     const directory = await mkdtemp(join(tmpdir(), 'vivi-diagnostic-capture-'))
     t.after(() => rm(directory, { recursive: true, force: true }))
-    const module = new URL('../dist/input-diagnostic.js', import.meta.url).href
+    const module = new URL('../dist/terminal/input-diagnostic.js', import.meta.url).href
     const child = spawnSync(process.execPath, ['--input-type=module', '-e',
       `import assert from 'node:assert/strict'; import {runInputDiagnostic} from ${JSON.stringify(module)};
       await assert.rejects(runInputDiagnostic(), /Disable raw input capture/); console.log('capture blocked')`],

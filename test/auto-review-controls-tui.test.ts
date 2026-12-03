@@ -5,11 +5,11 @@ import { createTestRenderer } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
 import type { Renderable } from '@opentui/core'
 import type { CliHost } from '../src/host.js'
-import type { ApprovalMode } from '../src/auto-review.js'
-import type { ChatIO } from '../src/terminal.js'
-import { selectApprovalMode } from '../src/terminal.js'
-import { OpenTuiIO } from '../src/tui.js'
-import { newSession } from '../src/session.js'
+import type { ApprovalMode } from '../src/permissions/auto-review.js'
+import type { ChatIO } from '../src/terminal/terminal.js'
+import { selectApprovalMode } from '../src/terminal/terminal.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
 
 const fixtures: OpenTuiIO[] = []
 afterEach(async () => { for (const io of fixtures.splice(0)) io.close(); await Promise.resolve() })

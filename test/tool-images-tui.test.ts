@@ -5,10 +5,10 @@ import { ImageRenderable, TextareaRenderable } from '@opentui/core'
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { AgentResult, HistoryMessage, ToolImageReference } from '@ayayaq/vivi'
-import { OpenTuiIO } from '../src/tui.js'
-import { newSession } from '../src/session.js'
-import { imageMetadata } from '../src/image-assets.js'
-import type { PastedImage } from '../src/image-assets.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
+import { imageMetadata } from '../src/images/image-assets.js'
+import type { PastedImage } from '../src/images/image-assets.js'
 
 const pixels = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
 const sha256 = createHash('sha256').update(pixels).digest('hex')

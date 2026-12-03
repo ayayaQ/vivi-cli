@@ -5,9 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore } from '../dist/session.js'
-import { sendChatTurn } from '../dist/terminal.js'
-import { conversationHistoryDigest, matchingConversationErrors } from '../dist/conversation-errors.js'
+import { FileSessionStore } from '../dist/conversation/session.js'
+import { sendChatTurn } from '../dist/terminal/terminal.js'
+import { conversationHistoryDigest, matchingConversationErrors } from '../dist/conversation/conversation-errors.js'
 
 // Bounded offline fixtures: private regular files, inert providers, no external calls.
 test('saved host failures remain ordered after later success and restart without entering provider history', async t => {

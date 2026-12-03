@@ -8,10 +8,10 @@ import { BoxRenderable, CliRenderEvents, SelectRenderable, TextareaRenderable, T
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { Transport } from '@modelcontextprotocol/client'
-import { OpenTuiIO, getSlashCommandCompletions } from '../src/tui.js'
-import { McpConfigStore } from '../src/mcp-config.js'
-import { McpManager } from '../src/mcp-manager.js'
-import { manageMcp } from '../src/mcp-controls.js'
+import { OpenTuiIO, getSlashCommandCompletions } from '../src/terminal/tui/tui.js'
+import { McpConfigStore } from '../src/mcp/mcp-config.js'
+import { McpManager } from '../src/mcp/mcp-manager.js'
+import { manageMcp } from '../src/mcp/mcp-controls.js'
 
 const scriptArgs = ['--no-install', fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))]
 const fixtures: { io: OpenTuiIO; manager: McpManager; directory: string; releaseCleanup(): void }[] = []

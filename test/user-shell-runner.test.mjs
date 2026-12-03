@@ -5,8 +5,8 @@ import { PassThrough } from 'node:stream'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { TrustedCommandWorkspace, COMMAND_LIMITS } from '../dist/commands.js'
-import { USER_SHELL_LIMITS } from '../dist/user-shell.js'
+import { TrustedCommandWorkspace, COMMAND_LIMITS } from '../dist/commands/commands.js'
+import { USER_SHELL_LIMITS } from '../dist/commands/user-shell.js'
 
 // Every launch in this file is intercepted. The filesystem work only prepares
 // an ordinary temp cwd and stats/access-checks existing executable paths.

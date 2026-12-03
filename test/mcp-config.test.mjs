@@ -5,9 +5,9 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { McpConfigStore, mcpDigest, prepareMcpLaunch, validateMcpServer } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { McpStdioTransport } from '../dist/mcp-transport.js'
+import { McpConfigStore, mcpDigest, prepareMcpLaunch, validateMcpServer } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpStdioTransport } from '../dist/mcp/mcp-transport.js'
 
 const script = fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))
 const executable = runtime => join(dirname(process.execPath), runtime + (process.platform === 'win32' ? '.exe' : ''))

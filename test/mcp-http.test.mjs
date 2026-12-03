@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { McpConfigStore, validateMcpServer, prepareMcpLaunch } from '../dist/mcp-config.js'
-import { McpManager, mcpStartDisclosure, mcpOperationDisclosure } from '../dist/mcp-manager.js'
-import { McpHttpTransport, MCP_HTTP_LIMITS } from '../dist/mcp-http-transport.js'
+import { McpConfigStore, validateMcpServer, prepareMcpLaunch } from '../dist/mcp/mcp-config.js'
+import { McpManager, mcpStartDisclosure, mcpOperationDisclosure } from '../dist/mcp/mcp-manager.js'
+import { McpHttpTransport, MCP_HTTP_LIMITS } from '../dist/mcp/mcp-http-transport.js'
 const signal = () => new AbortController().signal
 const base = { transport: 'http', id: 'remote', label: 'Owned HTTP fixture', endpoint: 'https://mcp.example.test/endpoint', protocol: '2026-07-28', allowLoopbackHttp: false }
 const schema = { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false }
@@ -235,7 +235,7 @@ test('cancelled modern metadata with 202 and no stream drops its owned request c
   await transport.close()
 })
 for (const kind of ['tools', 'resourceTemplates']) test(`HTTP host retains exact human approval and durable ${kind} outcome evidence in Auto mode`, async t => {
-  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/session.js')
+  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/conversation/session.js')
   const subject = await fixture(t, base.protocol, { templates: kind === 'resourceTemplates' }), operation = await subject.prepare(kind), approvals = []
   let rounds = 0, reviews = 0
   const host = await CliHost.create({ store: new FileSessionStore(join(subject.directory, 'sessions')), mcp: subject.manager,

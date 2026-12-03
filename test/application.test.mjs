@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { main, parseArguments } from '../dist/main.js'
 import { chooseEffort, settingsForModel, DEFAULT_PREFERENCES } from '../dist/application.js'
-import { FileSkillStore } from '../dist/skills.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { PreferenceStore } from '../dist/preferences.js'
-import { parseModelCatalog, unknownModel } from '../dist/models.js'
+import { FileSkillStore } from '../dist/skills/skills.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
+import { parseModelCatalog, unknownModel } from '../dist/providers/models.js'
 const answer = content => ({ content, toolCalls: [] })
 const defaultFactory = () => ({ generate: async () => answer('Done') })
 function fakeIO(choices = [], texts = [], lines = [], secretInputs = []) {
@@ -339,7 +339,7 @@ test('known model defaults refresh exact capability options and honor explicit n
 })
 
 test('authenticated catalog refresh denial exits picker without offering the previous cached catalog', async t => {
-  const { ModelCatalog } = await import('../dist/models.js')
+  const { ModelCatalog } = await import('../dist/providers/models.js')
   const directory = await fixture(t), services = fakeServices()
   let deny = false
   services.catalog = new ModelCatalog(async () => deny ? new Response('secret-body', { status: 401 }) : new Response(JSON.stringify({ data: [{ id: 'saved-model' }] })))
@@ -722,7 +722,7 @@ for (const [initial, refreshed] of [[8000, 16000], [16000, 8000]]) test(`cancell
 })
 
 test('cold resume never falls back to generation after catalog authentication denial', async t => {
-  const { ModelCatalog } = await import('../dist/models.js')
+  const { ModelCatalog } = await import('../dist/providers/models.js')
   const directory = await fixture(t), session = newSession({ provider: 'openrouter', model: 'vendor/model' })
   await new FileSessionStore(directory).save(session)
   const io = fakeIO([], [], ['Hello', '/exit']), services = fakeServices()
@@ -779,7 +779,7 @@ test('returning from idle skill and memory management clears stale request detai
 })
 
 test('actual accessible one-shot context still measures after ordinary stdin EOF', async t => {
-  const { PassThrough } = await import('node:stream'), { TerminalIO } = await import('../dist/terminal.js')
+  const { PassThrough } = await import('node:stream'), { TerminalIO } = await import('../dist/terminal/terminal.js')
   const directory = await fixture(t), input = new PassThrough(), output = new PassThrough(); let text = ''
   output.on('data', chunk => { text += chunk })
   const io = new TerminalIO({ input, output, tui: false }); input.end(); await new Promise(resolve => setImmediate(resolve))
@@ -790,7 +790,7 @@ test('actual accessible one-shot context still measures after ordinary stdin EOF
 })
 
 for (const cancel of [false, true]) test(`actual accessible one-shot compact after EOF ${cancel ? 'cancels with status130' : 'persists its checkpoint'}`, async t => {
-  const { PassThrough } = await import('node:stream'), { TerminalIO } = await import('../dist/terminal.js')
+  const { PassThrough } = await import('node:stream'), { TerminalIO } = await import('../dist/terminal/terminal.js')
   const directory = await fixture(t), session = newSession({ provider: 'openai', model: 'offline-context-model' })
   session.history = Array.from({ length: 12 }, (_, i) => i % 2 ? { kind: 'assistant', content: 'Historical answer '.repeat(100), toolCalls: [] }
     : { kind: 'message', role: 'user', content: `Historical request ${i} ${'source '.repeat(100)}` })

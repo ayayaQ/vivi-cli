@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { PassThrough } from 'node:stream'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
-import { createWindowsInputBridge, WindowsInputDecoder } from '../dist/windows-input.js'
+import { createWindowsInputBridge, WindowsInputDecoder } from '../dist/terminal/windows-input.js'
 
 const record = (vk, uc, state = 0, down = 1, repeat = 1) => `\x1b[${vk};0;${uc};${down};${state};${repeat}_`
 const tap = (vk, uc, state = 0, down = 1, repeat = 1) => record(vk, uc, state, down, repeat) +
@@ -317,7 +317,7 @@ test('a transient reset-write failure is retried before closing while permanent 
 })
 
 test('process-exit hook resets an owned mode and releases neutral stdin in a fake child process', () => {
-  const module = new URL('../dist/windows-input.js', import.meta.url).href
+  const module = new URL('../dist/terminal/windows-input.js', import.meta.url).href
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import { PassThrough } from 'node:stream'
     import { writeSync } from 'node:fs'

@@ -4,8 +4,8 @@ import { MarkdownRenderable, RGBA, TextareaRenderable, TextAttributes, TextBuffe
 import type { CapturedSpan, Renderable } from '@opentui/core'
 import { createTestRenderer, setRendererCapabilities } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
-import { OpenTuiIO, TUI_THEME } from '../src/tui.js'
-import { newSession } from '../src/session.js'
+import { OpenTuiIO, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
 
 const palettes = [
   { name: 'dark', foreground: '#eeeeee', background: '#101014' },

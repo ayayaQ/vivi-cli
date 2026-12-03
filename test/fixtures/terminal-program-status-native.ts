@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { OpenTuiIO } from '../../src/tui.js'
+import { OpenTuiIO } from '../../src/terminal/tui/tui.js'
 
 // Real native terminal teardown, without a provider, credentials or human input.
 const io = await OpenTuiIO.create({ oneShot: true })

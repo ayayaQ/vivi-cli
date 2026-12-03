@@ -5,56 +5,56 @@ import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { AutomationIO } from './automation.js'
-import type { AutomationDependencies } from './automation.js'
-import { loadOutputSchema } from './output-schema.js'
-import type { OutputSchema } from './output-schema.js'
+import { AutomationIO } from './automation/automation.js'
+import type { AutomationDependencies } from './automation/automation.js'
+import { loadOutputSchema } from './automation/output-schema.js'
+import type { OutputSchema } from './automation/output-schema.js'
 import { createDeepSeekProvider } from '@ayayaq/vivi/providers/deepseek'
-import { DEEPSEEK_WEB_DISCLOSURE } from './web-tools.js'
-import type { CliWebConfiguration, CliWebProviderName } from './web-tools.js'
-import { providerEnvironmentName, isReviewProvider } from './provider-selection.js'
+import { DEEPSEEK_WEB_DISCLOSURE } from './web/web-tools.js'
+import type { CliWebConfiguration, CliWebProviderName } from './web/web-tools.js'
+import { providerEnvironmentName, isReviewProvider } from './providers/provider-selection.js'
 import { createOpenAIProvider } from '@ayayaq/vivi/providers/openai'
 import { createOpenRouterProvider } from '@ayayaq/vivi/providers/openrouter'
 import type { ReasoningEffort, ReasoningSelection } from '@ayayaq/vivi/providers/openrouter'
 import type { ModelProvider } from '@ayayaq/vivi'
-import { FileImageAssets } from './image-assets.js'
-import type { CliImageAssets } from './image-assets.js'
+import { FileImageAssets } from './images/image-assets.js'
+import type { CliImageAssets } from './images/image-assets.js'
 import { createOpenAIDecisionProvider, createOpenRouterDecisionProvider } from '@ayayaq/vivi/decisions'
 import type { DecisionProvider } from '@ayayaq/vivi/decisions'
 import { CliHost } from './host.js'
-import { FileMemoryStore } from './memory.js'
-import { InstalledSkillStore } from './installed-skills.js'
-import { ReadOnlyWorkspace } from './workspace.js'
-import { TrustedCommandWorkspace, captureCommandEnvironment } from './commands.js'
-import { FileSessionStore, environmentSecrets, isSessionId, newSession, redactSecrets } from './session.js'
-import type { CliProviderName, CliSession } from './session.js'
-import { TerminalIO, isMcpCommand, runMcpCommand, runChatLoop, selectApprovalMode, restoreConversationMode } from './terminal.js'
-import type { ChatIO } from './terminal.js'
+import { FileMemoryStore } from './state/memory.js'
+import { InstalledSkillStore } from './skills/installed-skills.js'
+import { ReadOnlyWorkspace } from './workspace/workspace.js'
+import { TrustedCommandWorkspace, captureCommandEnvironment } from './commands/commands.js'
+import { FileSessionStore, environmentSecrets, isSessionId, newSession, redactSecrets } from './conversation/session.js'
+import type { CliProviderName, CliSession } from './conversation/session.js'
+import { TerminalIO, isMcpCommand, runMcpCommand, runChatLoop, selectApprovalMode, restoreConversationMode } from './terminal/terminal.js'
+import type { ChatIO } from './terminal/terminal.js'
 import type { InteractiveIO } from './application.js'
-import type { Catalog, ModelEntry } from './models.js'
-import { ModelCatalog, hydrateModelCapabilities, modelAccessDenied, modelToolsEnabled, unknownModel, contextLimitsForModel } from './models.js'
-import type { CredentialStore } from './credentials.js'
-import { createCredentialStore, validateApiKey } from './credentials.js'
-import type { ApprovalMode } from './auto-review.js'
-import { assertReviewTransportCurrent } from './auto-review.js'
-import { FileDecisionLedger } from './decision-ledger.js'
-import { PreferenceStore, DEFAULT_PREFERENCES } from './preferences.js'
-import { PromptHistoryStore } from './prompt-history.js'
-import { formatAutoReviewThreshold, parseAutoReviewThresholdPercent, resolveAutoReviewThreshold } from './auto-review-settings.js'
-import { McpConfigStore } from './mcp-config.js'
-import { McpManager } from './mcp-manager.js'
-import type { McpManagerOptions } from './mcp-manager.js'
-import { manageMcp } from './mcp-controls.js'
-import { McpOAuthControls } from './mcp-oauth-controls.js'
-import { McpOAuthStore } from './mcp-oauth-store.js'
-import type { McpOAuthControlsOptions } from './mcp-oauth-controls.js'
-import { isMcpCliCommand, runMcpCli } from './mcp-cli.js'
-import { ChatGptAuthManager } from './chatgpt-auth.js'
-import { createChatGPTProvider } from './chatgpt-provider.js'
-import { ChatGPTModelCatalog } from './chatgpt-models.js'
-import { bindChatGptAccount, chatGptPlanStatus } from './chatgpt-controls.js'
-import type { ChatGptAuth } from './chatgpt-controls.js'
-import { isChatGptCliCommand, runChatGptCli } from './chatgpt-cli.js'
+import type { Catalog, ModelEntry } from './providers/models.js'
+import { ModelCatalog, hydrateModelCapabilities, modelAccessDenied, modelToolsEnabled, unknownModel, contextLimitsForModel } from './providers/models.js'
+import type { CredentialStore } from './state/credentials.js'
+import { createCredentialStore, validateApiKey } from './state/credentials.js'
+import type { ApprovalMode } from './permissions/auto-review.js'
+import { assertReviewTransportCurrent } from './permissions/auto-review.js'
+import { FileDecisionLedger } from './permissions/decision-ledger.js'
+import { PreferenceStore, DEFAULT_PREFERENCES } from './state/preferences.js'
+import { PromptHistoryStore } from './state/prompt-history.js'
+import { formatAutoReviewThreshold, parseAutoReviewThresholdPercent, resolveAutoReviewThreshold } from './permissions/auto-review-settings.js'
+import { McpConfigStore } from './mcp/mcp-config.js'
+import { McpManager } from './mcp/mcp-manager.js'
+import type { McpManagerOptions } from './mcp/mcp-manager.js'
+import { manageMcp } from './mcp/mcp-controls.js'
+import { McpOAuthControls } from './mcp/oauth/mcp-oauth-controls.js'
+import { McpOAuthStore } from './mcp/oauth/mcp-oauth-store.js'
+import type { McpOAuthControlsOptions } from './mcp/oauth/mcp-oauth-controls.js'
+import { isMcpCliCommand, runMcpCli } from './mcp/mcp-cli.js'
+import { ChatGptAuthManager } from './chatgpt/chatgpt-auth.js'
+import { createChatGPTProvider } from './chatgpt/chatgpt-provider.js'
+import { ChatGPTModelCatalog } from './chatgpt/chatgpt-models.js'
+import { bindChatGptAccount, chatGptPlanStatus } from './chatgpt/chatgpt-controls.js'
+import type { ChatGptAuth } from './chatgpt/chatgpt-controls.js'
+import { isChatGptCliCommand, runChatGptCli } from './chatgpt/chatgpt-cli.js'
 
 export interface CliOptions {
   /** Explicit launch mode override; interactive selections become the remembered preference. */
@@ -88,7 +88,7 @@ export interface CliOptions {
   outputSchema?: string
   /** Ephemeral host-owned runtime capabilities, never command-line or saved preference inputs. */
   imageAssets?: CliImageAssets
-  imageCapability?: import('./models.js').Capability
+  imageCapability?: import('./providers/models.js').Capability
   imageModelCapabilities?: import('@ayayaq/vivi/providers/models').ModelCapabilities
   /** Runtime-only selected-registration credential resolver; never serialized. */
   chatgptAuth?: ChatGptAuth
@@ -410,7 +410,7 @@ async function mainInternal(args: readonly string[], env: NodeJS.ProcessEnv,
       return 1
     }
     try {
-      const diagnose = dependencies.inputDiagnostic ?? (await import('./input-diagnostic.js')).runInputDiagnostic
+      const diagnose = dependencies.inputDiagnostic ?? (await import('./terminal/input-diagnostic.js')).runInputDiagnostic
       process.stdout.write(await diagnose())
       return 0
     } catch {
@@ -451,7 +451,7 @@ async function mainInternal(args: readonly string[], env: NodeJS.ProcessEnv,
     const options = parseArguments(args, env, interactive, launchDirectory)
     if (interactive) {
       const { runApplication } = await import('./application.js')
-      const tui = dependencies.tuiIO ?? await (await import('./tui.js')).OpenTuiIO.create({ stream: options.stream, secrets, statusEnvironment: env,
+      const tui = dependencies.tuiIO ?? await (await import('./terminal/tui/tui.js')).OpenTuiIO.create({ stream: options.stream, secrets, statusEnvironment: env,
         promptHistoryStore: new PromptHistoryStore(options.sessionDirectory),
         oneShot: options.prompt !== undefined })
       io = tui

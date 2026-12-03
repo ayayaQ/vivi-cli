@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Writable } from 'node:stream'
-import { AutomationIO, AUTOMATION_LIMITS } from '../dist/automation.js'
+import { AutomationIO, AUTOMATION_LIMITS } from '../dist/automation/automation.js'
 
 function capture() {
   let text = ''

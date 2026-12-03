@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { McpOAuthRegistration } from '../dist/mcp-oauth-registration.js'
-import { createMcpOAuthFetch } from '../dist/mcp-oauth-network.js'
-import { McpOAuthError, mcpOAuthRegistrationFailureMessage } from '../dist/mcp-oauth-callback.js'
-import { createMcpOAuthNativeFetch } from '../dist/mcp-oauth-native.js'
+import { McpOAuthRegistration } from '../dist/mcp/oauth/mcp-oauth-registration.js'
+import { createMcpOAuthFetch } from '../dist/mcp/oauth/mcp-oauth-network.js'
+import { McpOAuthError, mcpOAuthRegistrationFailureMessage } from '../dist/mcp/oauth/mcp-oauth-callback.js'
+import { createMcpOAuthNativeFetch } from '../dist/mcp/oauth/mcp-oauth-native.js'
 
 const endpoint = 'https://mcp.fixture.invalid/mcp', issuer = 'https://auth.fixture.invalid'
 const metadata = { issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`,

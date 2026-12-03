@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { parseSkillDocument } from '@ayayaq/vivi/extensions/skills'
-import { InstalledSkillStore } from '../dist/installed-skills.js'
+import { InstalledSkillStore } from '../dist/skills/installed-skills.js'
 const signal = () => new AbortController().signal
 const source = (name = 'brief-summary', body = 'Return three factual points.') => `---\r\nname: ${name}\r\ndescription: Summarize supplied text.\r\n---\r\n\r\n${body}\r\n`
 const proposal = (content, before = null) => { const after = parseSkillDocument(content); return { name: after.metadata.name, expectedRevision: before?.revision ?? null, before, after } }
@@ -58,8 +58,8 @@ test('Windows Bun discovers imports and saves when its current directory is insi
 import assert from 'node:assert/strict'
 import { lstat, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { FileSkillStore } from ${JSON.stringify(new URL('../dist/skills.js', import.meta.url).href)}
-import { InstalledSkillStore } from ${JSON.stringify(new URL('../dist/installed-skills.js', import.meta.url).href)}
+import { FileSkillStore } from ${JSON.stringify(new URL('../dist/skills/skills.js', import.meta.url).href)}
+import { InstalledSkillStore } from ${JSON.stringify(new URL('../dist/skills/installed-skills.js', import.meta.url).href)}
 import { parseSkillDocument } from ${JSON.stringify(import.meta.resolve('@ayayaq/vivi/extensions/skills'))}
 const profile = process.cwd(), imports = new FileSkillStore(join(profile, 'agent-skills'))
 await imports.snapshot()

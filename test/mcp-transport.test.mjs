@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { MCP_LIMITS } from '../dist/mcp-catalog.js'
-import { McpManager, mcpStartupTimeoutMs } from '../dist/mcp-manager.js'
-import { manageMcp } from '../dist/mcp-controls.js'
-import { McpStdioTransport, mcpStdioStartupTimeout, MCP_WINDOWS_STDIO_STARTUP_MS } from '../dist/mcp-transport.js'
-import { McpHttpTransport } from '../dist/mcp-http-transport.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { MCP_LIMITS } from '../dist/mcp/mcp-catalog.js'
+import { McpManager, mcpStartupTimeoutMs } from '../dist/mcp/mcp-manager.js'
+import { manageMcp } from '../dist/mcp/mcp-controls.js'
+import { McpStdioTransport, mcpStdioStartupTimeout, MCP_WINDOWS_STDIO_STARTUP_MS } from '../dist/mcp/mcp-transport.js'
+import { McpHttpTransport } from '../dist/mcp/mcp-http-transport.js'
 
 // Replace only the owned-process startup boundary. Real start/send/receive/close/dispose run;
 // no process, Windows helper, network, model or provider is used by this fixture.

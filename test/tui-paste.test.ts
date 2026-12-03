@@ -3,12 +3,12 @@ import { afterEach, expect, test } from 'bun:test'
 import { TextareaRenderable, ImageRenderable } from '@opentui/core'
 import type { ClipboardReadResult } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import type { OpenTuiOptions } from '../src/tui.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import type { OpenTuiOptions } from '../src/terminal/tui/tui.js'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { PastedImage } from '../src/image-assets.js'
+import type { PastedImage } from '../src/images/image-assets.js'
 
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })

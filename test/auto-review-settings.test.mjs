@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AUTO_REVIEW_DEFAULT_PERMILLE, formatAutoReviewThreshold, parseAutoReviewThresholdPercent,
-  resolveAutoReviewThreshold, validateAutoReviewThresholdOverrides } from '../dist/auto-review-settings.js'
-import { chooseAutoReviewThreshold } from '../dist/auto-review-controls.js'
+  resolveAutoReviewThreshold, validateAutoReviewThresholdOverrides } from '../dist/permissions/auto-review-settings.js'
+import { chooseAutoReviewThreshold } from '../dist/permissions/auto-review-controls.js'
 
 test('reviewer-specific defaults and overrides preserve fixed rejection threshold', () => {
   assert.deepEqual(AUTO_REVIEW_DEFAULT_PERMILLE, { openai: 995, openrouter: 999 })

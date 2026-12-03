@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as nodeTest } from 'node:test'
 import { CliHost } from '../dist/host.js'
-import { TrustedCommandWorkspace } from '../dist/commands.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { validateSession } from '../dist/session.js'
+import { TrustedCommandWorkspace } from '../dist/commands/commands.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { validateSession } from '../dist/conversation/session.js'
 
 // CLI-19 acceptance: production CLI adapters and the installed shared registry.
 // Providers, storage hooks and executor promises are inert, owned offline fixtures.

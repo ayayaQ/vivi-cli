@@ -84,42 +84,42 @@ try {
   const paths = new Set(packed.files.map((file) => file.path))
   for (const path of ['LICENSE', 'NOTICE', 'README.md', 'RELEASING.md', 'package.json', 'tsconfig.json',
     'scripts/platform-acceptance.mjs', 'scripts/package-candidate.mjs', 'scripts/no-tui-loader.mjs',
-    'src/main.ts', 'src/index.ts', 'src/host.ts', 'src/session.ts',
-    'src/models.ts', 'src/picker.ts', 'src/credentials.ts', 'dist/models.js', 'dist/picker.js', 'dist/picker.d.ts', 'dist/credentials.js',
-    'dist/code-mode.js', 'dist/code-mode-guest.js', 'dist/code-mode-contract.js',
-    'src/tools.ts', 'src/terminal.ts', 'src/tui.ts', 'src/preferences.ts', 'src/application.ts', 'src/launcher.ts',
-    'dist/tui.js', 'dist/preferences.js', 'dist/application.js', 'dist/launcher.js', 'dist/main.js', 'dist/index.js', 'dist/index.d.ts',
-    'dist/host.d.ts', 'dist/session.d.ts', 'dist/terminal.d.ts',
-    'src/usage.ts', 'dist/usage.js', 'dist/usage.d.ts',
-    'src/context-status.ts', 'dist/context-status.js', 'dist/context-status.d.ts',
-    'src/tui-mouse.ts', 'dist/tui-mouse.js', 'dist/tui-mouse.d.ts',
-    'src/memory.ts', 'dist/memory.js', 'dist/memory.d.ts',
-    'src/auto-review.ts', 'dist/auto-review.js', 'dist/auto-review.d.ts',
-    'src/auto-review-settings.ts', 'dist/auto-review-settings.js', 'dist/auto-review-settings.d.ts',
-    'src/auto-review-controls.ts', 'dist/auto-review-controls.js', 'dist/auto-review-controls.d.ts',
-    'src/decision-ledger.ts', 'dist/decision-ledger.js', 'dist/decision-ledger.d.ts',
-    'src/skills.ts', 'dist/skills.js', 'dist/skills.d.ts',
-    'src/installed-skills.ts', 'dist/installed-skills.js', 'dist/installed-skills.d.ts',
-    'src/workspace.ts', 'dist/workspace.js', 'dist/workspace.d.ts',
-    'src/workspace-glob.ts', 'dist/workspace-glob.js', 'dist/workspace-glob.d.ts',
-    'src/conversation-records.ts', 'dist/conversation-records.js', 'dist/conversation-records.d.ts',
-    'src/tool-presentation.ts', 'dist/tool-presentation.js', 'dist/tool-presentation.d.ts',
-    'src/commands.ts', 'dist/commands.js', 'dist/commands.d.ts',
-    'src/process-controls.ts', 'dist/process-controls.js', 'dist/process-controls.d.ts',
-    'src/command-process.ts', 'dist/command-process.js', 'dist/command-process.d.ts',
-    'src/command-windows.ts', 'dist/command-windows.js', 'dist/command-windows.d.ts',
-    'src/workspace-edit.ts', 'dist/workspace-edit.js', 'dist/workspace-edit.d.ts',
-    'src/windows-input.ts', 'dist/windows-input.js', 'dist/windows-input.d.ts',
-    'src/provider-selection.ts', 'dist/provider-selection.js', 'dist/provider-selection.d.ts',
-    'src/key-controls.ts', 'dist/key-controls.js', 'dist/key-controls.d.ts',
-    'src/web-tools.ts', 'dist/web-tools.js', 'dist/web-tools.d.ts',
-    'src/web-results.ts', 'dist/web-results.js', 'dist/web-results.d.ts',
-    'src/questions.ts', 'dist/questions.js', 'dist/questions.d.ts',
-    'src/input-queue.ts', 'dist/input-queue.js', 'dist/input-queue.d.ts']) assert(paths.has(path), `Missing ${path}`)
-  for (const path of ['docs/PROJECT_INPUTS.md', 'src/instructions.ts', 'dist/instructions.js', 'dist/instructions.d.ts',
-    'src/image-assets.ts', 'dist/image-assets.js', 'dist/image-assets.d.ts']) assert(paths.has(path), `Missing project-input artifact ${path}`)
+    'src/main.ts', 'src/index.ts', 'src/host.ts', 'src/conversation/session.ts',
+    'src/providers/models.ts', 'src/terminal/picker.ts', 'src/state/credentials.ts', 'dist/providers/models.js', 'dist/terminal/picker.js', 'dist/terminal/picker.d.ts', 'dist/state/credentials.js',
+    'dist/code-mode/code-mode.js', 'dist/code-mode/code-mode-guest.js', 'dist/code-mode/code-mode-contract.js',
+    'src/tools/tools.ts', 'src/terminal/terminal.ts', 'src/terminal/tui/tui.ts', 'src/state/preferences.ts', 'src/application.ts', 'src/launcher.ts',
+    'dist/terminal/tui/tui.js', 'dist/state/preferences.js', 'dist/application.js', 'dist/launcher.js', 'dist/main.js', 'dist/index.js', 'dist/index.d.ts',
+    'dist/host.d.ts', 'dist/conversation/session.d.ts', 'dist/terminal/terminal.d.ts',
+    'src/conversation/usage.ts', 'dist/conversation/usage.js', 'dist/conversation/usage.d.ts',
+    'src/conversation/context-status.ts', 'dist/conversation/context-status.js', 'dist/conversation/context-status.d.ts',
+    'src/terminal/tui/tui-mouse.ts', 'dist/terminal/tui/tui-mouse.js', 'dist/terminal/tui/tui-mouse.d.ts',
+    'src/state/memory.ts', 'dist/state/memory.js', 'dist/state/memory.d.ts',
+    'src/permissions/auto-review.ts', 'dist/permissions/auto-review.js', 'dist/permissions/auto-review.d.ts',
+    'src/permissions/auto-review-settings.ts', 'dist/permissions/auto-review-settings.js', 'dist/permissions/auto-review-settings.d.ts',
+    'src/permissions/auto-review-controls.ts', 'dist/permissions/auto-review-controls.js', 'dist/permissions/auto-review-controls.d.ts',
+    'src/permissions/decision-ledger.ts', 'dist/permissions/decision-ledger.js', 'dist/permissions/decision-ledger.d.ts',
+    'src/skills/skills.ts', 'dist/skills/skills.js', 'dist/skills/skills.d.ts',
+    'src/skills/installed-skills.ts', 'dist/skills/installed-skills.js', 'dist/skills/installed-skills.d.ts',
+    'src/workspace/workspace.ts', 'dist/workspace/workspace.js', 'dist/workspace/workspace.d.ts',
+    'src/workspace/workspace-glob.ts', 'dist/workspace/workspace-glob.js', 'dist/workspace/workspace-glob.d.ts',
+    'src/conversation/conversation-records.ts', 'dist/conversation/conversation-records.js', 'dist/conversation/conversation-records.d.ts',
+    'src/tools/tool-presentation.ts', 'dist/tools/tool-presentation.js', 'dist/tools/tool-presentation.d.ts',
+    'src/commands/commands.ts', 'dist/commands/commands.js', 'dist/commands/commands.d.ts',
+    'src/commands/process-controls.ts', 'dist/commands/process-controls.js', 'dist/commands/process-controls.d.ts',
+    'src/commands/command-process.ts', 'dist/commands/command-process.js', 'dist/commands/command-process.d.ts',
+    'src/commands/command-windows.ts', 'dist/commands/command-windows.js', 'dist/commands/command-windows.d.ts',
+    'src/workspace/workspace-edit.ts', 'dist/workspace/workspace-edit.js', 'dist/workspace/workspace-edit.d.ts',
+    'src/terminal/windows-input.ts', 'dist/terminal/windows-input.js', 'dist/terminal/windows-input.d.ts',
+    'src/providers/provider-selection.ts', 'dist/providers/provider-selection.js', 'dist/providers/provider-selection.d.ts',
+    'src/providers/key-controls.ts', 'dist/providers/key-controls.js', 'dist/providers/key-controls.d.ts',
+    'src/web/web-tools.ts', 'dist/web/web-tools.js', 'dist/web/web-tools.d.ts',
+    'src/web/web-results.ts', 'dist/web/web-results.js', 'dist/web/web-results.d.ts',
+    'src/tools/questions.ts', 'dist/tools/questions.js', 'dist/tools/questions.d.ts',
+    'src/terminal/tui/input-queue.ts', 'dist/terminal/tui/input-queue.js', 'dist/terminal/tui/input-queue.d.ts']) assert(paths.has(path), `Missing ${path}`)
+  for (const path of ['docs/PROJECT_INPUTS.md', 'src/workspace/instructions.ts', 'dist/workspace/instructions.js', 'dist/workspace/instructions.d.ts',
+    'src/images/image-assets.ts', 'dist/images/image-assets.js', 'dist/images/image-assets.d.ts']) assert(paths.has(path), `Missing project-input artifact ${path}`)
   for (const name of ['config', 'catalog', 'manager', 'controls', 'transport', 'http-transport', 'process-group', 'windows', 'tools', 'content', 'schema', 'outcomes', 'templates']) {
-    for (const path of [`src/mcp-${name}.ts`, `dist/mcp-${name}.js`, `dist/mcp-${name}.d.ts`]) {
+    for (const path of [`src/mcp/mcp-${name}.ts`, `dist/mcp/mcp-${name}.js`, `dist/mcp/mcp-${name}.d.ts`]) {
       assert(paths.has(path), `Missing ${path}`)
     }
   }
@@ -228,7 +228,7 @@ try {
   // npm exec resolves the platform's installed bin shim, including vivi.cmd on Windows.
   assert.match(runNpm(['exec', '--offline', '--', 'vivi', '--help'], temporary), /--provider/)
   const launcher = join(installed, installedManifest.bin.vivi)
-  for (const path of ['docs/AUTOMATION.md', 'docs/automation-v1.schema.json', 'dist/automation.js', 'dist/output-schema.js', 'scripts/automation-package-probe.mjs']) assert(paths.has(path), `Missing automation artifact ${path}`)
+  for (const path of ['docs/AUTOMATION.md', 'docs/automation-v1.schema.json', 'dist/automation/automation.js', 'dist/automation/output-schema.js', 'scripts/automation-package-probe.mjs']) assert(paths.has(path), `Missing automation artifact ${path}`)
   run(process.execPath, [...nodeGuard, join(installed, 'scripts/automation-package-probe.mjs')], temporary)
   assert.match(run(process.execPath, [...nodeGuard, launcher, '--no-tui', '--help'], temporary), /--provider/)
   // Anchor runtime/type consumers beside the installed package: its bundled core is an
@@ -256,11 +256,11 @@ import { WebProviderError } from '@ayayaq/vivi/web'
 import { createDeepSeekWebProvider } from '@ayayaq/vivi/web/deepseek'
 import { normalizeModelCapabilities, reasoningSelectionSupport } from '@ayayaq/vivi/providers/models'
 import { createDecisionRequest, evaluateDecision, isDecisionCurrent, createOpenAIDecisionProvider, createOpenRouterDecisionProvider } from '@ayayaq/vivi/decisions'
-import { parseModelCatalog, documentedOpenAIModel } from './dist/models.js'
-import { McpConfigStore } from './dist/mcp-config.js'
-import { McpManager } from './dist/mcp-manager.js'
+import { parseModelCatalog, documentedOpenAIModel } from './dist/providers/models.js'
+import { McpConfigStore } from './dist/mcp/mcp-config.js'
+import { McpManager } from './dist/mcp/mcp-manager.js'
 import { decodeToolPresentation, toolPresentationView } from '@ayayaq/vivi/presentation'
-import { createCliToolPresentation, cliToolPresentationView } from './dist/tool-presentation.js'
+import { createCliToolPresentation, cliToolPresentationView } from './dist/tools/tool-presentation.js'
 globalThis.fetch = async () => { throw new Error('Live networking is forbidden in the acceptance consumer') }
 let steeringRounds = 0
 const steeringAccepted = []
@@ -921,9 +921,9 @@ void projected; void diagnostic; void invalid
 import assert from 'node:assert/strict'
 import { createTestRenderer } from '@opentui/core/testing'
 import { CodeRenderable, TextRenderable } from '@opentui/core'
-import { OpenTuiIO } from './dist/tui.js'
-import { WindowsInputDecoder } from './dist/windows-input.js'
-import { newSession } from './dist/session.js'
+import { OpenTuiIO } from './dist/terminal/tui/tui.js'
+import { WindowsInputDecoder } from './dist/terminal/windows-input.js'
+import { newSession } from './dist/conversation/session.js'
 const setup = await createTestRenderer({ width: 80, height: 24 })
 const io = new OpenTuiIO(setup.renderer, { stream: true })
 try {

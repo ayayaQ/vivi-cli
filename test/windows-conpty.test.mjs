@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createWindowsInputBridge } from '../dist/windows-input.js'
+import { createWindowsInputBridge } from '../dist/terminal/windows-input.js'
 import { conptyFixture } from './helpers/conpty-fixture.mjs'
 const tick = () => new Promise(resolve => setImmediate(resolve))
 

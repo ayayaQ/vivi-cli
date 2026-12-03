@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeFileSync } from 'node:fs'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { collectMcpCategory, mcpAlias } from '../dist/mcp-catalog.js'
-import { mcpContainsSecret } from '../dist/mcp-content.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { collectMcpCategory, mcpAlias } from '../dist/mcp/mcp-catalog.js'
+import { mcpContainsSecret } from '../dist/mcp/mcp-content.js'
 
 const fixtureFile = fileURLToPath(new URL('./fixtures/mcp-invocation-server.mjs', import.meta.url))
 const fixtureEnvironment = process.platform === 'win32' && !process.versions.bun ? ['SYSTEMROOT'] : []

@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { FileSkillStore } from '../dist/skills.js'
+import { FileSkillStore } from '../dist/skills/skills.js'
 
 const firstId = 2n ** 53n, secondId = firstId + 1n
 const key = info => `${info.dev}:${info.ino}`

@@ -4,9 +4,9 @@ import { CliRenderEvents, TextRenderable, TextareaRenderable } from '@opentui/co
 import { createTestRenderer } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
 import type { AgentResult } from '@ayayaq/vivi'
-import { OpenTuiIO } from '../src/tui.js'
-import { newSession } from '../src/session.js'
-import { sendChatTurn } from '../src/terminal.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
+import { sendChatTurn } from '../src/terminal/terminal.js'
 import type { CliHost } from '../src/host.js'
 const fixtures: OpenTuiIO[] = []
 afterEach(() => { for (const io of fixtures.splice(0)) io.close() })

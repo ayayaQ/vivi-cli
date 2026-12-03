@@ -8,15 +8,15 @@ import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import { toolPresentationView, decodeToolPresentation } from '@ayayaq/vivi/presentation'
 import type { ToolPresentation } from '@ayayaq/vivi/presentation'
-import { OpenTuiIO, TUI_THEME } from '../src/tui.js'
-import { cliToolCardView } from '../src/tool-presentation.js'
+import { OpenTuiIO, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { cliToolCardView } from '../src/tools/tool-presentation.js'
 import { CliHost } from '../src/host.js'
-import { FileSessionStore, newSession, validateSession } from '../src/session.js'
-import { McpManager } from '../src/mcp-manager.js'
-import { McpConfigStore } from '../src/mcp-config.js'
-import { mcpAlias } from '../src/mcp-catalog.js'
-import { sendChatTurn } from '../src/terminal.js'
-import type { ApprovalRequest } from '../src/tools.js'
+import { FileSessionStore, newSession, validateSession } from '../src/conversation/session.js'
+import { McpManager } from '../src/mcp/mcp-manager.js'
+import { McpConfigStore } from '../src/mcp/mcp-config.js'
+import { mcpAlias } from '../src/mcp/mcp-catalog.js'
+import { sendChatTurn } from '../src/terminal/terminal.js'
+import type { ApprovalRequest } from '../src/tools/tools.js'
 
 const corpus: ToolPresentation[] = JSON.parse(await readFile(new URL('./fixtures/tool-presentation-hosts.json', import.meta.url), 'utf8'))
 const cleanups: (() => Promise<void>)[] = []
@@ -279,7 +279,7 @@ for (const late of [false, true]) test(`encoded private tool identities and summ
   session.history = [{ kind: 'message', role: 'user', content: 'ordinary' },
     { kind: 'assistant', content: '', toolCalls: [{ id: 'identity-call', name: encoded, arguments: {} }] },
     { kind: 'tool_result', callId: 'identity-call', name: encoded, content: 'ordinary result' }]
-  const { validateSession } = await import('../src/session.js'); validateSession(session)
+  const { validateSession } = await import('../src/conversation/session.js'); validateSession(session)
   const original = structuredClone(session)
   f.io.setSession(session); await f.frame()
   if (late) { expect(contents(f.transcript())).toContain(encoded); f.io.addSecrets(['known-credential']); await f.frame() }

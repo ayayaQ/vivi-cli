@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PassThrough } from 'node:stream'
 import { CliHost } from '../dist/host.js'
-import { validateSession } from '../dist/session.js'
-import { SteeringQueue } from '../dist/steering.js'
-import { sendChatTurn, runSteeringCommand, TerminalIO } from '../dist/terminal.js'
+import { validateSession } from '../dist/conversation/session.js'
+import { SteeringQueue } from '../dist/conversation/steering.js'
+import { sendChatTurn, runSteeringCommand, TerminalIO } from '../dist/terminal/terminal.js'
 
 const settings = { provider: 'openai', model: 'owned-shell-fixture' }
 const answer = (content = 'Done', toolCalls = []) => ({ content, toolCalls })

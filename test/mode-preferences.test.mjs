@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../dist/main.js'
-import { DEFAULT_PREFERENCES, PreferenceStore, validatePreferences } from '../dist/preferences.js'
+import { DEFAULT_PREFERENCES, PreferenceStore, validatePreferences } from '../dist/state/preferences.js'
 
 async function fixture(t, initial = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-mode-preferences-'))

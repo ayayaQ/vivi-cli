@@ -7,15 +7,15 @@ import { tmpdir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { CliHost } from '../dist/host.js';
-import { FileSessionStore, newSession, validateSession, environmentSecrets, redactSecrets, MAX_SESSION_BYTES, MAX_HISTORY_MESSAGES } from '../dist/session.js';
-import { TerminalIO, runChatLoop } from '../dist/terminal.js';
-import { calculate, builtinTools } from '../dist/tools.js';
-import { PUBLIC_URL_GUIDANCE } from '../dist/public-url-tools.js';
+import { FileSessionStore, newSession, validateSession, environmentSecrets, redactSecrets, MAX_SESSION_BYTES, MAX_HISTORY_MESSAGES } from '../dist/conversation/session.js';
+import { TerminalIO, runChatLoop } from '../dist/terminal/terminal.js';
+import { calculate, builtinTools } from '../dist/tools/tools.js';
+import { PUBLIC_URL_GUIDANCE } from '../dist/web/public-url-tools.js';
 import { main, parseArguments, providerForSession } from '../dist/main.js';
 import { validateHistory, closeInterruptedHistory } from '@ayayaq/vivi';
 import { createOpenAIProvider } from '@ayayaq/vivi/providers/openai';
 import { createOpenRouterProvider } from '@ayayaq/vivi/providers/openrouter';
-import { documentedOpenAIModel, parseModelCatalog } from '../dist/models.js';
+import { documentedOpenAIModel, parseModelCatalog } from '../dist/providers/models.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 4000 }, fn);
 const answer = (content = 'Done', toolCalls = [], extras = {}) => ({ content, toolCalls, ...extras });
@@ -432,8 +432,8 @@ test('session lease prevents simultaneous CLI writers and releases cleanly', asy
 test('OS SIGINT with piped stdin cancels through the shared core and reconciles the saved session', async (t) => {
   const { directory } = await fixture(t);
   const hostURL = new URL('../dist/host.js', import.meta.url).href;
-  const sessionURL = new URL('../dist/session.js', import.meta.url).href;
-  const terminalURL = new URL('../dist/terminal.js', import.meta.url).href;
+  const sessionURL = new URL('../dist/conversation/session.js', import.meta.url).href;
+  const terminalURL = new URL('../dist/terminal/terminal.js', import.meta.url).href;
   const source = `
     import { CliHost } from ${JSON.stringify(hostURL)};
     import { FileSessionStore } from ${JSON.stringify(sessionURL)};

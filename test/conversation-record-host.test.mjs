@@ -6,10 +6,10 @@ import { AGENT_RECORD_LIMITS, agentArgumentsDigest, applyAgentRecord, createAgen
 import { applyAgentRunRecord, assertAgentRunCurrent, createAgentRunProjection, projectAgentRunRecords } from '@ayayaq/vivi/events/stream'
 import { assertMcpJson, assertMcpOperationCurrent, emptyMcpCategory, mcpAlias, mcpDigest, mcpOperationRevisions, prepareMcpOperation } from '@ayayaq/vivi/extensions/mcp'
 import { CliHost } from '../dist/host.js'
-import { CLI_CONVERSATION_LIMITS, replayCliConversationDocument } from '../dist/conversation-records.js'
-import { createMcpSchemaValidator } from '../dist/mcp-schema.js'
-import { validateMcpOutcomes } from '../dist/mcp-outcomes.js'
-import { newSession, SessionCommitError, validateSession } from '../dist/session.js'
+import { CLI_CONVERSATION_LIMITS, replayCliConversationDocument } from '../dist/conversation/conversation-records.js'
+import { createMcpSchemaValidator } from '../dist/mcp/mcp-schema.js'
+import { validateMcpOutcomes } from '../dist/mcp/mcp-outcomes.js'
+import { newSession, SessionCommitError, validateSession } from '../dist/conversation/session.js'
 
 // CLI-20: the actual CLI host and installed shared runner own all conversation work.
 // Providers, storage and MCP transport evidence are inert, in-memory owned fixtures.

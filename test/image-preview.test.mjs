@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FileImagePreviewer, imageViewerCommand } from '../dist/image-preview.js'
+import { FileImagePreviewer, imageViewerCommand } from '../dist/images/image-preview.js'
 
 const pixels = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
 

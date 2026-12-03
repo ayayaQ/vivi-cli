@@ -5,11 +5,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { TrustedCommandWorkspace, COMMAND_TOOL_NAMES } from '../dist/commands.js'
-import { newSession } from '../dist/session.js'
+import { TrustedCommandWorkspace, COMMAND_TOOL_NAMES } from '../dist/commands/commands.js'
+import { newSession } from '../dist/conversation/session.js'
 import { main, parseArguments } from '../dist/main.js'
-import { runCommandControl } from '../dist/terminal.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
+import { runCommandControl } from '../dist/terminal/terminal.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
 
 async function fixture(t, input = {}) {
   const root = await mkdtemp(join(tmpdir(), 'vivi-command-host-'))

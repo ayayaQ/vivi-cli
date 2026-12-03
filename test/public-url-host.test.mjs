@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { FilePublicUrlOutcomeStore } from '../dist/public-url-outcomes.js'
-import { PUBLIC_URL_LIMITS, publicUrlContainsSecret } from '../dist/public-url.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { createPublicUrlExtension } from '../dist/public-url-tools.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { FilePublicUrlOutcomeStore } from '../dist/web/public-url-outcomes.js'
+import { PUBLIC_URL_LIMITS, publicUrlContainsSecret } from '../dist/web/public-url.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { createPublicUrlExtension } from '../dist/web/public-url-tools.js'
 import { routePreparedAction } from '@ayayaq/vivi/decisions'
 import { mcpDigest } from '@ayayaq/vivi/extensions/mcp'
 
@@ -244,9 +244,11 @@ test('durable interrupted intent resumes as unknown and never restores approval 
   await resumed.send('What happened?'); assert.equal(subject.sends.length, 0); assert.equal(subject.humans.length, 0)
 })
 test('existing seven excluded historical filesystem cases retain exact canonical source and exclusions', () => {
-  // Git's Windows checkout may render CRLF; compare unchanged canonical LF
-  // source bytes without running or changing any excluded assessment.
-  const source = readFileSync(new URL('./skills-store.test.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  // Normalize the ordinary suite's relocated import and Git checkout line endings.
+  // Every other byte must match, including all seven excluded assessments.
+  const source = readFileSync(new URL('./skills-store.test.mjs', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace("import { FileSkillStore } from '../dist/skills/skills.js';", "import { FileSkillStore } from '../dist/skills.js';")
   for (const checkout of [source, source.replace(/\n/g, '\r\n')]) {
     assert.equal(createHash('sha256').update(checkout.replace(/\r\n/g, '\n')).digest('hex'), 'bd9068e4d8f249220ad890d2edafc8027785614590f7c0512918bde6a2517a4f')
   }

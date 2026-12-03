@@ -5,9 +5,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore } from '../dist/session.js'
-import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands.js'
-import { cliHistoryToolPresentation } from '../dist/tool-presentation.js'
+import { FileSessionStore } from '../dist/conversation/session.js'
+import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands/commands.js'
+import { cliHistoryToolPresentation } from '../dist/tools/tool-presentation.js'
 const settings = { provider: 'openai', model: 'offline-tool-binding-fixture' }
 const signalTurn = () => new Promise(resolve => setImmediate(resolve))
 const snapshot = (host, history = host.session.history, evidence = host.toolPresentationEvidence) =>

@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { gunzipSync } from 'node:zlib'
 import { test } from 'node:test'
-import { launchWindowsCommand } from '../dist/command-windows.js'
+import { launchWindowsCommand } from '../dist/commands/command-windows.js'
 
 const input = Object.freeze({
   executable: 'C:\\Program Files\\Example\\tool.exe',

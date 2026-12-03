@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { isMcpCliCommand } from './mcp-cli.js'
+import { isMcpCliCommand } from './mcp/mcp-cli.js'
 
 const args = process.argv.slice(2)
 const fullScreen = !args.includes('--jsonl') && !isMcpCliCommand(args) && Boolean(process.stdin.isTTY && process.stdout.isTTY) && !args.includes('--no-tui') &&

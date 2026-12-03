@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { matchingChoiceIndices } from '../dist/picker.js'
+import { matchingChoiceIndices } from '../dist/terminal/picker.js'
 
 const choices = [
   { name: 'anthropic/claude-sonnet-4.5', searchTerms: ['Anthropic: Claude Sonnet 4.5', 'OpenRouter'], value: 'exact-claude' },

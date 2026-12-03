@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createExtensionScope, createToolRegistry } from '@ayayaq/vivi/extensions'
-import { createMcpSetupExtension, MCP_SETUP_GUIDANCE, MCP_SETUP_TOOL_NAMES } from '../dist/mcp-setup-tools.js'
+import { createMcpSetupExtension, MCP_SETUP_GUIDANCE, MCP_SETUP_TOOL_NAMES } from '../dist/mcp/mcp-setup-tools.js'
 
 const revision = 'a'.repeat(64)
 const setup = (action = 'add', extra = {}) => ({ action, id: 'docs', expectedRevision: revision,

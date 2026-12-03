@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, parse } from 'node:path'
 import { createToolRegistry } from '@ayayaq/vivi/extensions'
-import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_LIMITS } from '../dist/workspace.js'
+import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_LIMITS } from '../dist/workspace/workspace.js'
 
 const signal = () => new AbortController().signal
 const call = (name, arguments_ = {}) => ({ id: 'workspace-fixture', name, arguments: arguments_ })

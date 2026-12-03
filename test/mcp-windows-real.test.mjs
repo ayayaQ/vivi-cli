@@ -9,10 +9,10 @@ import { join, win32 } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { McpConfigStore, prepareMcpLaunch } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { McpStdioTransport } from '../dist/mcp-transport.js'
-import { launchWindowsMcp } from '../dist/mcp-windows.js'
+import { McpConfigStore, prepareMcpLaunch } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpStdioTransport } from '../dist/mcp/mcp-transport.js'
+import { launchWindowsMcp } from '../dist/mcp/mcp-windows.js'
 
 const fixtureFile = fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))
 const fixtureEnvironment = process.platform === 'win32' && !process.versions.bun ? ['SYSTEMROOT'] : []

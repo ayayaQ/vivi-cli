@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { CliHost } from '../dist/host.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
 import { main, parseArguments } from '../dist/main.js'
-import { TerminalIO, runChatLoop, runMemoryCommand, reviewMemoryChange } from '../dist/terminal.js'
+import { TerminalIO, runChatLoop, runMemoryCommand, reviewMemoryChange } from '../dist/terminal/terminal.js'
 
 const answer = () => ({ content: 'Done', toolCalls: [] })
 function fakeIO(lines = [], approvals = []) {

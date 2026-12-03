@@ -5,13 +5,13 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
 import { createSkillCatalog } from '@ayayaq/vivi/extensions/skills'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { PLAN_MODE_GUIDANCE } from '../dist/task-mode.js'
-import { cycleApprovalMode, runModeControl, selectApprovalMode } from '../dist/terminal.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { PLAN_MODE_GUIDANCE } from '../dist/permissions/task-mode.js'
+import { cycleApprovalMode, runModeControl, selectApprovalMode } from '../dist/terminal/terminal.js'
 
 const settings = { provider: 'openai', model: 'offline-plan' }
 const call = (name, arguments_ = {}, id = name) => ({ id, name, arguments: arguments_ })

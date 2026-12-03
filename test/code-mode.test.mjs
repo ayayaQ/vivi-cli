@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
 import { parseArguments } from '../dist/main.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
 
 async function fixture(t, code, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'vivi-code-'))

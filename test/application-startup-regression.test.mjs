@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../dist/main.js'
 import { DEFAULT_PREFERENCES } from '../dist/application.js'
-import { PreferenceStore } from '../dist/preferences.js'
-import { ModelCatalog, parseModelCatalog } from '../dist/models.js'
-import { WORKSPACE_TOOL_NAMES } from '../dist/workspace.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
+import { ModelCatalog, parseModelCatalog } from '../dist/providers/models.js'
+import { WORKSPACE_TOOL_NAMES } from '../dist/workspace/workspace.js'
 
 const modelId = 'vendor/startup-chat'
 const modelData = (supported_parameters = ['tools', 'tool_choice']) => ({ id: modelId,

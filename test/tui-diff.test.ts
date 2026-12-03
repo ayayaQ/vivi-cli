@@ -3,10 +3,10 @@ import { afterEach, expect, test } from 'bun:test'
 import { RGBA, TextAttributes, TextRenderable, ScrollBoxRenderable } from '@opentui/core'
 import type { CapturedSpan, Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO, TUI_THEME } from '../src/tui.js'
-import { WORKSPACE_DIFF_COLORS, WorkspaceDiffRenderable, workspaceDiffPresentation } from '../src/tui-diff.js'
-import { workspaceDiff, workspaceRevision } from '../src/workspace-edit.js'
-import type { ApprovalRequest } from '../src/tools.js'
+import { OpenTuiIO, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { WORKSPACE_DIFF_COLORS, WorkspaceDiffRenderable, workspaceDiffPresentation } from '../src/terminal/tui/tui-diff.js'
+import { workspaceDiff, workspaceRevision } from '../src/workspace/workspace-edit.js'
+import type { ApprovalRequest } from '../src/tools/tools.js'
 
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })

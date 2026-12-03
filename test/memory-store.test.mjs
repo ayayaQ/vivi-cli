@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { decodeMemories, memoryRevision } from '@ayayaq/vivi/extensions/memory';
-import { FileMemoryStore, MAX_MEMORY_STORE_BYTES } from '../dist/memory.js';
+import { FileMemoryStore, MAX_MEMORY_STORE_BYTES } from '../dist/state/memory.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 15_000 }, fn);
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
@@ -401,7 +401,7 @@ test('concurrent prepared creates recheck duplicates and collection limits at co
 
 test('two processes with different session identities cannot lose app-wide creates', async t => {
   const { store, directory } = await fixture(t);
-  const module = new URL('../dist/memory.js', import.meta.url).href;
+  const module = new URL('../dist/state/memory.js', import.meta.url).href;
   const code = `import { FileMemoryStore } from ${JSON.stringify(module)};
     const store = new FileMemoryStore(process.argv[1]);
     const proposal = await store.prepareCreate('Preference from session ' + process.argv[2], 'user');

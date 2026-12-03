@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test'
-import { InputQueue } from '../src/input-queue.js'
+import { InputQueue } from '../src/terminal/tui/input-queue.js'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

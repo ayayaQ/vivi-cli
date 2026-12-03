@@ -5,10 +5,12 @@ import { resolve } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { basicProbes, repeatProbes, paste, pasteText, finish, expectedProbes } from './fixtures/windows-conpty/protocol.mjs'
+import { conptySourcePaths } from './fixtures/windows-conpty/source-layout.mjs'
 
 const repository = resolve(process.env.VIVI_TEST_CONPTY_REPOSITORY ?? fileURLToPath(new URL('../', import.meta.url)))
-const { WindowsInputDecoder } = await import(pathToFileURL(resolve(repository, 'src/windows-input.ts')).href)
-const { inputProbe } = await import(pathToFileURL(resolve(repository, 'src/input-diagnostic.ts')).href)
+const sources = conptySourcePaths(repository)
+const { WindowsInputDecoder } = await import(pathToFileURL(sources.decoder).href)
+const { inputProbe } = await import(pathToFileURL(sources.diagnostic).href)
 const { StdinParser } = await import(pathToFileURL(Bun.resolveSync('@opentui/core', repository)).href)
 
 const fixture = Buffer.from(basicProbes + repeatProbes + paste + finish)

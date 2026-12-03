@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { main } from '../dist/main.js'
-import { DEFAULT_PREFERENCES, PreferenceStore } from '../dist/preferences.js'
+import { DEFAULT_PREFERENCES, PreferenceStore } from '../dist/state/preferences.js'
 
 async function fixture(t, { surface = 'tui', lines = [], choices = [], texts = [], thresholds = { openai: 950, openrouter: 990 }, probability = 0.92, invalid = false, interactive = true, prompt, mode } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-auto-threshold-app-'))

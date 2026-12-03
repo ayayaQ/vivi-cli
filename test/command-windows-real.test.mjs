@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
-import { launchWindowsCommand } from '../dist/command-windows.js'
-import { TrustedCommandWorkspace, COMMAND_LIMITS, captureCommandEnvironment, commandEnvironment } from '../dist/commands.js'
+import { launchWindowsCommand } from '../dist/commands/command-windows.js'
+import { TrustedCommandWorkspace, COMMAND_LIMITS, captureCommandEnvironment, commandEnvironment } from '../dist/commands/commands.js'
 
 const fixture = resolve('test/fixtures/windows-command-process.mjs')
 const options = { skip: process.platform !== 'win32', timeout: 20_000 }

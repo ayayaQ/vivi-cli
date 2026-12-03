@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { basicProbes, repeatProbes, paste, pasteText, finish, restorationProbe, expectedProbes }
   from './fixtures/windows-conpty/protocol.mjs'
+import { conptySourcePaths } from './fixtures/windows-conpty/source-layout.mjs'
 
 const fixtures = fileURLToPath(new URL('./fixtures/windows-conpty/', import.meta.url))
 const defaultRepository = fileURLToPath(new URL('../', import.meta.url))
@@ -74,7 +75,7 @@ test('real Windows ConPTY preserves Bun Enter modifiers, paste, repeats and rest
   const repository = resolve(process.env.VIVI_TEST_CONPTY_REPOSITORY ?? defaultRepository)
   const expectation = process.env.VIVI_TEST_CONPTY_EXPECT ?? 'fixed'
   assert.ok(expectation === 'fixed' || expectation === 'legacy')
-  await access(join(repository, 'src', 'windows-input.ts'))
+  await access(conptySourcePaths(repository).decoder)
   const env = environment()
   const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT
   assert.ok(systemRoot && isAbsolute(systemRoot), 'Windows must provide SystemRoot')

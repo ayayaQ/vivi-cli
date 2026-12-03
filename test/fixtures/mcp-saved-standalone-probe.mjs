@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { McpOAuthStore } from '../../dist/mcp-oauth-store.js'
+import { McpOAuthStore } from '../../dist/mcp/oauth/mcp-oauth-store.js'
 const endpoint = 'https://mcp.fixture.invalid/mcp'
 const client = { id: 'fixture-client', issuer: 'https://auth.fixture.invalid', redirectPort: 9876, redirectPath: '/callback', scopes: ['read'] }
 const credentials = { accessToken: 'fixture-secret-access', refreshToken: 'fixture-secret-refresh', expiresAt: 61_000,

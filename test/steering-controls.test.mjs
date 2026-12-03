@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PassThrough } from 'node:stream'
-import { TerminalIO } from '../dist/terminal.js'
-import { AutoReviewController } from '../dist/auto-review.js'
+import { TerminalIO } from '../dist/terminal/terminal.js'
+import { AutoReviewController } from '../dist/permissions/auto-review.js'
 import { setImmediate as tick } from 'node:timers/promises'
 
 test('interactive line input steers only outside fresh approval and retains rejected drafts', async t => {

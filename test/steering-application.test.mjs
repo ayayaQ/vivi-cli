@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliHost } from '../dist/host.js'
 import { main } from '../dist/main.js'
-import { PreferenceStore } from '../dist/preferences.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
 import { DEFAULT_PREFERENCES } from '../dist/application.js'
 
 test('queued input cannot cross conversation/account/model ownership; clearing explicitly permits navigation', { timeout: 10000 }, async t => {

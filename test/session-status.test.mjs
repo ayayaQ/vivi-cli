@@ -6,12 +6,12 @@ import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore, newSession, SessionCommitError, validateSession } from '../dist/session.js'
-import { listSessions } from '../dist/preferences.js'
+import { FileSessionStore, newSession, SessionCommitError, validateSession } from '../dist/conversation/session.js'
+import { listSessions } from '../dist/state/preferences.js'
 import { formatSessionDate, formatSessionRelativeTime, normalizeSessionTitle, sessionDisplayTitle, sessionTitleFromPrompt,
-  validSessionTitle } from '../dist/session-display.js'
-import { RunStatus, formatRunElapsed } from '../dist/run-status.js'
-import { runChatLoop, sendChatTurn } from '../dist/terminal.js'
+  validSessionTitle } from '../dist/conversation/session-display.js'
+import { RunStatus, formatRunElapsed } from '../dist/terminal/run-status.js'
+import { runChatLoop, sendChatTurn } from '../dist/terminal/terminal.js'
 import { main } from '../dist/main.js'
 const settings = { provider: 'openai', model: 'fixture' }
 const answer = { content: 'Done', toolCalls: [] }

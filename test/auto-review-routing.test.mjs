@@ -5,8 +5,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../dist/main.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { AUTO_REVIEW_SHARING_REVISION } from '../dist/auto-review.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { AUTO_REVIEW_SHARING_REVISION } from '../dist/permissions/auto-review.js'
 
 // Exercise actual enrollment, host preparation, deferred adapter, wire validation,
 // audit and resource commit. Only chat replies, terminal IO and fetch are mocked.

@@ -6,9 +6,9 @@ import { randomUUID } from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { FileSessionStore, MAX_SESSION_BYTES, newSession } from '../dist/session.js';
+import { FileSessionStore, MAX_SESSION_BYTES, newSession } from '../dist/conversation/session.js';
 import { MAX_PREFERENCES_BYTES, MAX_SESSION_LIST_ENTRIES, MAX_SESSION_PICKER_ITEMS,
-  PreferenceStore, listSessions, validatePreferences } from '../dist/preferences.js';
+  PreferenceStore, listSessions, validatePreferences } from '../dist/state/preferences.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 10000 }, fn);
 const settings = { provider: 'openai', model: 'fake-model' };

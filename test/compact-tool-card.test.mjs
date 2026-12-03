@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { decodeToolPresentation, toolPresentationView } from '@ayayaq/vivi/presentation'
-import { cliToolCardView, cliToolPresentationView, isCliLocalReadTool } from '../dist/tool-presentation.js'
+import { cliToolCardView, cliToolPresentationView, isCliLocalReadTool } from '../dist/tools/tool-presentation.js'
 
 const corpus = JSON.parse(await readFile(new URL('./fixtures/tool-presentation-hosts.json', import.meta.url), 'utf8'))
 const snapshot = changes => ({ version: 1, callId: 'owned-call', name: 'workspace_read', status: 'unknown', effect: 'unreported',

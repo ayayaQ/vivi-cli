@@ -6,8 +6,8 @@ import { mkdtemp, lstat, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliConversationCommitError, CliConversationRecords, FileCliConversationStore,
-  replayCliConversationDocument } from '../dist/conversation-records.js'
-import { FileSessionStore, newSession, validateSession } from '../dist/session.js'
+  replayCliConversationDocument } from '../dist/conversation/conversation-records.js'
+import { FileSessionStore, newSession, validateSession } from '../dist/conversation/session.js'
 
 // Ordinary, bounded offline coverage only. File cases use our own private temp
 // directories and regular files. Fault injection stays in inert memory stores;

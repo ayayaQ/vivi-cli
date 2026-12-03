@@ -2,8 +2,8 @@
 import { afterEach, expect, test } from 'bun:test'
 import { RGBA, SelectRenderable, TextareaRenderable, TextRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO, TUI_THEME } from '../src/tui.js'
-import { pickerIndexAt } from '../src/tui-mouse.js'
+import { OpenTuiIO, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { pickerIndexAt } from '../src/terminal/tui/tui-mouse.js'
 const surfaces: OpenTuiIO[] = []
 afterEach(() => { for (const io of surfaces.splice(0)) io.close() })
 const choices = [{ name: 'Context details', description: 'Input usage and capacity', value: '/context' },

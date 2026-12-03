@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { discoverMcpOAuth, fetchMcpOAuthClientMetadata } from '../dist/mcp-oauth-discovery.js'
-import { createMcpOAuthFetch, mcpOAuthRemoteUrl, validateMcpOAuthDiscovery } from '../dist/mcp-oauth-network.js'
+import { discoverMcpOAuth, fetchMcpOAuthClientMetadata } from '../dist/mcp/oauth/mcp-oauth-discovery.js'
+import { createMcpOAuthFetch, mcpOAuthRemoteUrl, validateMcpOAuthDiscovery } from '../dist/mcp/oauth/mcp-oauth-network.js'
 
 const endpoint = 'https://mcp.discovery.fixture.invalid/public/mcp', origin = new URL(endpoint).origin
 const issuer = 'https://auth.discovery.fixture.invalid'

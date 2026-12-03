@@ -4,10 +4,10 @@
     "cli": {
       "commit": "01e6445d921773ecd3112d97d6327334abf931d3",
       "tree": "4e17f07d1ac447985b3ec00772bd5e55c6ea8ed0",
-      "sourcePath": "src/models.ts",
+      "sourcePath": "src/providers/models.ts",
       "sourceBlob": "16cf103443d4c700b266f7bf5877abc004fef9e6",
       "sourceSha256": "b7b14af7f388d4cb9e7255ec1c553798b4205138d8268d2821fb1a97cd562fe0",
-      "url": "https://github.com/ayayaQ/vivi-cli/blob/01e6445d921773ecd3112d97d6327334abf931d3/src/models.ts"
+      "url": "https://github.com/ayayaQ/vivi-cli/blob/01e6445d921773ecd3112d97d6327334abf931d3/src/providers/models.ts"
     },
     "shared": {
       "version": "0.4.0",

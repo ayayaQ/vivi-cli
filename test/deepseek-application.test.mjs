@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../dist/main.js'
 import { DEFAULT_PREFERENCES } from '../dist/application.js'
-import { PreferenceStore } from '../dist/preferences.js'
-import { unknownModel } from '../dist/models.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
+import { unknownModel } from '../dist/providers/models.js'
 function ioFixture({ choices = [], lines = [], approvals = [] } = {}) {
   return { output: '', sessions: [], requests: [], choices: [], protected: [], closed: false, canAutoReview: true,
     get isClosed() { return this.closed },

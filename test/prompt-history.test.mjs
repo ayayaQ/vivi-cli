@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_PROMPT_HISTORY, PromptHistory, PromptHistoryStore } from '../dist/prompt-history.js'
+import { MAX_PROMPT_HISTORY, PromptHistory, PromptHistoryStore } from '../dist/state/prompt-history.js'
 
 test('history retains 100 prompts, skips blanks and consecutive duplicates, and stops at each end', () => {
   const history = new PromptHistory()
@@ -99,7 +99,7 @@ async function blockedWriter(t, directory, forceGc = false) {
   // Pause the real save after it acquires the lease, before reading history.
   const { spawn } = await import('node:child_process')
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
-    import { PromptHistoryStore } from ${JSON.stringify(new URL('../dist/prompt-history.js', import.meta.url).href)};
+    import { PromptHistoryStore } from ${JSON.stringify(new URL('../dist/state/prompt-history.js', import.meta.url).href)};
     const store = new PromptHistoryStore(${JSON.stringify(directory)});
     if (${forceGc} && typeof Bun !== 'undefined') {
       setInterval(() => Bun.gc(true), 25).unref();

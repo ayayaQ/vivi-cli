@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { cliHistoryToolPresentation, cliToolCardView, cliToolPresentationView } from '../dist/tool-presentation.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { cliHistoryToolPresentation, cliToolCardView, cliToolPresentationView } from '../dist/tools/tool-presentation.js'
 
 const settings = { provider: 'openai', model: 'offline-builtin-read-fixture' }
 const call = (name, arguments_ = {}, id = `owned-${name}`) => ({ id, name, arguments: arguments_ })

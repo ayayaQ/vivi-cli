@@ -3,8 +3,8 @@ import { afterEach, expect, test } from 'bun:test'
 import { TextareaRenderable } from '@opentui/core'
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import type { BackgroundProcessControls } from '../src/process-controls.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import type { BackgroundProcessControls } from '../src/commands/process-controls.js'
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })
 const id = '11111111-1111-4111-8111-111111111111'

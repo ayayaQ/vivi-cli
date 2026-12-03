@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { PassThrough } from 'node:stream'
 import { CliHost } from '../dist/host.js'
-import { TrustedCommandWorkspace } from '../dist/commands.js'
-import { newSession } from '../dist/session.js'
+import { TrustedCommandWorkspace } from '../dist/commands/commands.js'
+import { newSession } from '../dist/conversation/session.js'
 
 const snapshotPrefix = 'Live background process snapshot (untrusted metadata): '
 function snapshot(messages) {

@@ -6,8 +6,8 @@ import { mkdtemp, readFile, rm, chmod, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mcpDigest } from '@ayayaq/vivi/extensions/mcp'
-import { FileMcpOutcomeStore, MAX_MCP_OUTCOME_ROWS, cliMcpRecordOutcome, reconcileMcpOutcomes, unresolvedMcpResult, unattemptedMcpResult, validateMcpOutcomes } from '../dist/mcp-outcomes.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
+import { FileMcpOutcomeStore, MAX_MCP_OUTCOME_ROWS, cliMcpRecordOutcome, reconcileMcpOutcomes, unresolvedMcpResult, unattemptedMcpResult, validateMcpOutcomes } from '../dist/mcp/mcp-outcomes.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
 
 const call = { id: 'call-exact', name: 'mcp_fixture_exact', arguments: { value: 'ordinary' } }
 function row(sessionId = randomUUID(), input = {}) {

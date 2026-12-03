@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { mkdtemp, realpath, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { InstalledSkillStore } from '../../dist/installed-skills.js'
+import { InstalledSkillStore } from '../../dist/skills/installed-skills.js'
 import { parseSkillDocument } from '@ayayaq/vivi/extensions/skills'
 import { CliHost } from '../../dist/host.js'
-import { newSession } from '../../dist/session.js'
+import { newSession } from '../../dist/conversation/session.js'
 const profile = await realpath(await mkdtemp(join(tmpdir(), 'vivi-compiled-installed-skills-')))
 const store = new InstalledSkillStore(profile)
 const source = '---\nname: compiled-guide\ndescription: Return a concise factual answer.\n---\n\nUse supplied evidence.\n'

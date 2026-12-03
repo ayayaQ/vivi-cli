@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSkillCatalog, parseSkillDocument, skillCreatorSource } from '@ayayaq/vivi/extensions/skills'
 import { CliHost } from '../dist/host.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { newSession } from '../dist/session.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { newSession } from '../dist/conversation/session.js'
 const source = (name, body = 'Return a short factual answer.') => `---\nname: ${name}\ndescription: Help with the requested task.\n---\n\n${body}\n`
 const answer = (content = 'Done', toolCalls = []) => ({ content, toolCalls })
 const call = (name, arguments_) => ({ id: name, name, arguments: arguments_ })

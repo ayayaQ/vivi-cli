@@ -4,8 +4,8 @@ import { SelectRenderable, TextareaRenderable } from '@opentui/core'
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import { MenuWheel, pickerIndexAt } from '../src/tui-mouse.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { MenuWheel, pickerIndexAt } from '../src/terminal/tui/tui-mouse.js'
 
 const fixtures: OpenTuiIO[] = []
 afterEach(() => { for (const io of fixtures.splice(0)) io.close() })

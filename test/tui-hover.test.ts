@@ -3,8 +3,8 @@ import { afterEach, expect, test } from 'bun:test'
 import { RGBA, ScrollBoxRenderable, SelectRenderable, TextareaRenderable, TextAttributes, TextRenderable } from '@opentui/core'
 import type { Renderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO, TUI_THEME } from '../src/tui.js'
-import { newSession } from '../src/session.js'
+import { OpenTuiIO, TUI_THEME } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
 
 const surfaces: OpenTuiIO[] = []
 afterEach(() => { for (const io of surfaces.splice(0)) io.close() })

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runApplication, DEFAULT_PREFERENCES } from '../dist/application.js'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore } from '../dist/session.js'
-import { PreferenceStore } from '../dist/preferences.js'
-import { FileMcpOutcomeStore } from '../dist/mcp-outcomes.js'
+import { FileSessionStore } from '../dist/conversation/session.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
+import { FileMcpOutcomeStore } from '../dist/mcp/mcp-outcomes.js'
 
 function replace(t, object, name, replacement) {
   const original = object[name]

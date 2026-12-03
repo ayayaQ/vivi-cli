@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { main, parseArguments, decisionProviderForSession, deferredDecisionProvider } from '../dist/main.js'
-import { TerminalIO, selectApprovalMode, autoReviewDisclosure, runChatLoop } from '../dist/terminal.js'
-import { newSession, FileSessionStore } from '../dist/session.js'
-import { PreferenceStore } from '../dist/preferences.js'
+import { TerminalIO, selectApprovalMode, autoReviewDisclosure, runChatLoop } from '../dist/terminal/terminal.js'
+import { newSession, FileSessionStore } from '../dist/conversation/session.js'
+import { PreferenceStore } from '../dist/state/preferences.js'
 import { DEFAULT_PREFERENCES } from '../dist/application.js'
 
 const answer = (toolCalls = []) => ({ content: toolCalls.length ? '' : 'Done', toolCalls })

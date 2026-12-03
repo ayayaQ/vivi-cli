@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { test } from 'node:test'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { ChatGptAuthManager } from '../dist/chatgpt-auth.js'
-import { ChatGptAuthStore } from '../dist/chatgpt-auth-store.js'
-import { listenChatGptCallback } from '../dist/chatgpt-auth-callback.js'
-import { CHATGPT_ISSUER, CHATGPT_RESOURCE, CHATGPT_SCOPES } from '../dist/chatgpt-auth-types.js'
+import { ChatGptAuthManager } from '../dist/chatgpt/chatgpt-auth.js'
+import { ChatGptAuthStore } from '../dist/chatgpt/chatgpt-auth-store.js'
+import { listenChatGptCallback } from '../dist/chatgpt/chatgpt-auth-callback.js'
+import { CHATGPT_ISSUER, CHATGPT_RESOURCE, CHATGPT_SCOPES } from '../dist/chatgpt/chatgpt-auth-types.js'
 
 const discovery = { issuer: CHATGPT_ISSUER, authorization_endpoint: `${CHATGPT_ISSUER}/api/accounts/authorize`,
   token_endpoint: `${CHATGPT_ISSUER}/api/accounts/oauth/token`, jwks_uri: `${CHATGPT_ISSUER}/.well-known/jwks.json`,
@@ -239,7 +239,7 @@ test('a second process cannot acquire the persisted lease while refresh is in fl
   const entered = deferred(), release = deferred()
   f.config.refresh = async () => { entered.resolve(); await release.promise; return json({ access_token: 'fixture-access-rotated', refresh_token: 'fixture-refresh-rotated', token_type: 'Bearer', expires_in: 3600 }) }
   const pending = auth.accessToken(account.id); await entered.promise
-  const module = new URL('../dist/chatgpt-auth-store.js', import.meta.url).href
+  const module = new URL('../dist/chatgpt/chatgpt-auth-store.js', import.meta.url).href
   const script = `import { ChatGptAuthStore } from ${JSON.stringify(module)};
     try { await new ChatGptAuthStore(process.argv[1]).hostId(); process.exitCode = 2 }
     catch (error) { process.exitCode = error.code === 'busy' ? 0 : 3 }`

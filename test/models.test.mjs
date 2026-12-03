@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { normalizeModelCapabilities } from '@ayayaq/vivi/providers/models'
-import { ModelCatalog, parseModelCatalog, documentedOpenAIModel } from '../dist/models.js'
+import { ModelCatalog, parseModelCatalog, documentedOpenAIModel } from '../dist/providers/models.js'
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/model-capabilities.json', import.meta.url), 'utf8'))
 const model = (raw, provider = 'openrouter') => parseModelCatalog(provider, { data: [{ id: 'vendor/model:free', ...raw }] })[0]
 const response = data => new Response(JSON.stringify({ data }), { headers: { 'Content-Type': 'application/json' } })

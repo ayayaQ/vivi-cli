@@ -5,9 +5,9 @@ import { EventEmitter } from 'node:events'
 import { Duplex, PassThrough } from 'node:stream'
 import { X509Certificate } from 'node:crypto'
 import { Agent, request as httpsRequest } from 'node:https'
-import { createMcpOAuthNativeFetch, MCP_OAUTH_NATIVE_LIMITS } from '../dist/mcp-oauth-native.js'
-import { createPublicUrlTransport } from '../dist/public-url-transport.js'
-import { McpOAuthError } from '../dist/mcp-oauth-callback.js'
+import { createMcpOAuthNativeFetch, MCP_OAUTH_NATIVE_LIMITS } from '../dist/mcp/oauth/mcp-oauth-native.js'
+import { createPublicUrlTransport } from '../dist/web/public-url-transport.js'
+import { McpOAuthError } from '../dist/mcp/oauth/mcp-oauth-callback.js'
 
 // All DNS and sockets below are offline fixtures. This public certificate has
 // example.com, 8.8.8.8 and 2606:4700:4700::1111 SANs; no private key is needed.

@@ -5,12 +5,12 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { McpConfigStore, prepareMcpLaunch, validateMcpServer } from '../dist/mcp-config.js'
-import { collectMcpCategory, mcpAlias, MCP_LIMITS } from '../dist/mcp-catalog.js'
-import { McpManager, mcpStartDisclosure } from '../dist/mcp-manager.js'
+import { McpConfigStore, prepareMcpLaunch, validateMcpServer } from '../dist/mcp/mcp-config.js'
+import { collectMcpCategory, mcpAlias, MCP_LIMITS } from '../dist/mcp/mcp-catalog.js'
+import { McpManager, mcpStartDisclosure } from '../dist/mcp/mcp-manager.js'
 import { CliHost } from '../dist/host.js'
-import { newSession } from '../dist/session.js'
-import { McpStdioTransport } from '../dist/mcp-transport.js'
+import { newSession } from '../dist/conversation/session.js'
+import { McpStdioTransport } from '../dist/mcp/mcp-transport.js'
 const fixtureFile = fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))
 const scriptArgs = [...(process.versions.bun ? ['--no-install'] : []), fixtureFile]
 const fixtureEnvironment = process.platform === 'win32' && !process.versions.bun ? ['SYSTEMROOT'] : []

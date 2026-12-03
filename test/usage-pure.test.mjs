@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aggregateUsage, formatUsage } from '../dist/usage.js'
+import { aggregateUsage, formatUsage } from '../dist/conversation/usage.js'
 
 const counts = { inputTokens: 3, outputTokens: 2, totalTokens: 5 }
 const fields = ['inputTokens', 'outputTokens', 'totalTokens', 'cachedInputTokens', 'cacheWriteInputTokens']

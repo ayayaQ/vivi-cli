@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { CliHost } from '../dist/host.js'
-import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { FileSessionStore, newSession, SessionCommitError } from '../dist/session.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
-import { WorkspaceCommitError, workspaceRevision } from '../dist/workspace-edit.js'
-import { cliHistoryToolPresentation, cliToolCardView, cliToolPresentationView } from '../dist/tool-presentation.js'
+import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands/commands.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { FileSessionStore, newSession, SessionCommitError } from '../dist/conversation/session.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { WorkspaceCommitError, workspaceRevision } from '../dist/workspace/workspace-edit.js'
+import { cliHistoryToolPresentation, cliToolCardView, cliToolPresentationView } from '../dist/tools/tool-presentation.js'
 
 const settings = { provider: 'openai', model: 'offline-all-tool-outcomes-fixture' }
 const call = (name, arguments_ = {}, id = `owned-${name}`) => ({ id, name, arguments: arguments_ })

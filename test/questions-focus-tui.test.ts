@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect, afterEach } from 'bun:test'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
 import { TextareaRenderable } from '@opentui/core'
 const fixtures: OpenTuiIO[]=[]
 afterEach(()=>{ for(const io of fixtures.splice(0)) io.close() })

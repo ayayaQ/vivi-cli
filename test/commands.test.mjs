@@ -5,10 +5,10 @@ import { access, mkdtemp, mkdir, rename, rm, writeFile, chmod } from 'node:fs/pr
 import { join, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { TrustedCommandWorkspace, captureCommandEnvironment, commandEnvironment, cliCommandResultOutcome,
-  createCommandExtension, COMMAND_LIMITS, COMMAND_DISCLOSURE } from '../dist/commands.js'
+  createCommandExtension, COMMAND_LIMITS, COMMAND_DISCLOSURE } from '../dist/commands/commands.js'
 import { createToolRegistry } from '@ayayaq/vivi/extensions'
 import { routePreparedAction } from '@ayayaq/vivi/decisions'
-import { createBuiltinToolset } from '../dist/tools.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
 
 async function fixture(t, { secrets = [], available = true, approved = true, approval, launch } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'vivi-command-fixture-'))

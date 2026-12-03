@@ -8,12 +8,12 @@ import { createHash } from 'node:crypto'
 import { createOpenAIProvider } from '@ayayaq/vivi/providers/openai'
 import { normalizeModelCapabilities } from '@ayayaq/vivi/providers/models'
 import { CliHost } from '../dist/host.js'
-import { FileImageAssets, imageMetadata } from '../dist/image-assets.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
-import { FileSessionStore, newSession, validateSession } from '../dist/session.js'
-import { replayCliConversationDocument } from '../dist/conversation-records.js'
-import { parseModelCatalog } from '../dist/models.js'
-import { sendChatTurn } from '../dist/terminal.js'
+import { FileImageAssets, imageMetadata } from '../dist/images/image-assets.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { FileSessionStore, newSession, validateSession } from '../dist/conversation/session.js'
+import { replayCliConversationDocument } from '../dist/conversation/conversation-records.js'
+import { parseModelCatalog } from '../dist/providers/models.js'
+import { sendChatTurn } from '../dist/terminal/terminal.js'
 
 const pixels = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64')
 const call = (path = 'image.png', id = 'image-read') => ({ id, name: 'workspace_read_image', arguments: { path } })

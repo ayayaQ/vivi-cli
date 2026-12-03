@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { PUBLIC_URL_LIMITS, publicUrlContainsSecret,
-  preparePublicUrl, fetchPublicUrl } from '../dist/public-url.js'
-import { isPublicUrlAddress } from '../dist/public-url-transport.js'
+  preparePublicUrl, fetchPublicUrl } from '../dist/web/public-url.js'
+import { isPublicUrlAddress } from '../dist/web/public-url-transport.js'
 
 const url = 'https://example.com/selected?ordinary=one'
 const secret = 'offline-known-secret-marker'

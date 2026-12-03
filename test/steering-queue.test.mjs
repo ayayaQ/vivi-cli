@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SteeringQueue, STEERING_LIMITS } from '../dist/steering.js'
+import { SteeringQueue, STEERING_LIMITS } from '../dist/conversation/steering.js'
 
 const user = content => ({ kind: 'message', role: 'user', content })
 test('queue keeps identical inputs distinct and acknowledges exact FIFO history slots', () => {

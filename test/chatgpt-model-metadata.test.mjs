@@ -2,12 +2,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { measureContext, prepareContext } from '@ayayaq/vivi'
-import { parseChatGPTModelCatalog } from '../dist/chatgpt-models.js'
-import { createChatGPTProvider } from '../dist/chatgpt-provider.js'
-import { contextLimitsForModel, documentedOpenAIModel } from '../dist/models.js'
-import { formatContextDetails, formatContextStatus } from '../dist/context-status.js'
+import { parseChatGPTModelCatalog } from '../dist/chatgpt/chatgpt-models.js'
+import { createChatGPTProvider } from '../dist/chatgpt/chatgpt-provider.js'
+import { contextLimitsForModel, documentedOpenAIModel } from '../dist/providers/models.js'
+import { formatContextDetails, formatContextStatus } from '../dist/conversation/context-status.js'
 import { chooseEffort, settingsForModel } from '../dist/application.js'
-import { DEFAULT_PREFERENCES } from '../dist/preferences.js'
+import { DEFAULT_PREFERENCES } from '../dist/state/preferences.js'
 
 const model = (slug = 'gpt-6.1-sol') => parseChatGPTModelCatalog({ models: [{ slug, visibility: 'list' }] })[0]
 const efforts = ['low', 'medium', 'high', 'xhigh', 'max']

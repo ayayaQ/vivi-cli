@@ -6,15 +6,15 @@ import { homedir, tmpdir } from 'node:os'
 import { createTestRenderer } from '@opentui/core/testing'
 import type { TestRendererSetup } from '@opentui/core/testing'
 import { SelectRenderable, TextareaRenderable, TextRenderable } from '@opentui/core'
-import { OpenTuiIO } from '../src/tui.js'
-import type { CliProviderName, CliSession } from '../src/session.js'
-import type { Catalog, ModelEntry } from '../src/models.js'
-import type { TuiPreferences } from '../src/preferences.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import type { CliProviderName, CliSession } from '../src/conversation/session.js'
+import type { Catalog, ModelEntry } from '../src/providers/models.js'
+import type { TuiPreferences } from '../src/state/preferences.js'
 import { main } from '../src/main.js'
-import { PreferenceStore } from '../src/preferences.js'
-import { FileSessionStore } from '../src/session.js'
-import { FileMemoryStore } from '../src/memory.js'
-import type { ApprovalRequest } from '../src/tools.js'
+import { PreferenceStore } from '../src/state/preferences.js'
+import { FileSessionStore } from '../src/conversation/session.js'
+import { FileMemoryStore } from '../src/state/memory.js'
+import type { ApprovalRequest } from '../src/tools/tools.js'
 
 /** These workflow tests dismiss informational output; approvals stay explicit. */
 function dismissControlOutput(io: OpenTuiIO, setup: TestRendererSetup): void {
@@ -481,7 +481,7 @@ test('one-shot native user cancellation remains status 130 without a fatal diagn
 })
 
 test('native fresh startup selects provider/model directly and skips broader settings dialogs', async () => {
-  const { parseModelCatalog } = await import('../src/models.js')
+  const { parseModelCatalog } = await import('../src/providers/models.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-native-automatic-setup-'))
   const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true,
     exitOnCtrlC: false, exitSignals: [], consoleMode: 'disabled' })
@@ -533,7 +533,7 @@ test('native fresh startup selects provider/model directly and skips broader set
 }, 10000)
 
 test('native automatic setup cancels cleanly and slash setup saves a masked key through repeated picker flows', async () => {
-  const { parseModelCatalog } = await import('../src/models.js')
+  const { parseModelCatalog } = await import('../src/providers/models.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-native-provider-'))
   const setup = await createTestRenderer({ width: 100, height: 32, kittyKeyboard: true,
     exitOnCtrlC: false, exitSignals: [], consoleMode: 'disabled' })

@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { compactContext } from '@ayayaq/vivi'
-import { createChatGPTProvider, projectChatGPTRequest, CHATGPT_USAGE_URL } from '../dist/chatgpt-provider.js'
-import { ChatGPTModelCatalog, parseChatGPTModelCatalog } from '../dist/chatgpt-models.js'
+import { createChatGPTProvider, projectChatGPTRequest, CHATGPT_USAGE_URL } from '../dist/chatgpt/chatgpt-provider.js'
+import { ChatGPTModelCatalog, parseChatGPTModelCatalog } from '../dist/chatgpt/chatgpt-models.js'
 const signal = () => new AbortController().signal
 const accountId = 'a'.repeat(64)
 const frame = value => `data: ${JSON.stringify(value)}\n\n`
@@ -250,7 +250,7 @@ test('ChatGPT fails closed when an older core ignores the required request proje
   await writeFile(fake, `export { ProviderRequestError } from ${JSON.stringify(import.meta.resolve('@ayayaq/vivi/providers/openai'))};\nexport function createOpenAIProvider() { return { estimateContext(){return {}}, generate(){throw new Error('Legacy generation must not run')} } }`)
   await writeFile(hooks, `export function resolve(name,context,next){return name==='@ayayaq/vivi/providers/openai'?{url:${JSON.stringify(pathToFileURL(fake).href)},shortCircuit:true}:next(name,context)}`)
   await writeFile(register, `import {register} from 'node:module';register(${JSON.stringify(pathToFileURL(hooks).href)})`)
-  const script = `import assert from 'node:assert/strict';import {createChatGPTProvider} from ${JSON.stringify(new URL('../dist/chatgpt-provider.js', import.meta.url).href)};let tokens=0,requests=0;assert.throws(()=>createChatGPTProvider({model:'fixture',accountId:'a'.repeat(64),accessToken:async()=>{tokens++;return 'fixture'},fetch:async()=>{requests++;throw new Error('No network')}}),/core release with request projection/);assert.equal(tokens,0);assert.equal(requests,0);console.log('Legacy core rejected before credentials or network')`
+  const script = `import assert from 'node:assert/strict';import {createChatGPTProvider} from ${JSON.stringify(new URL('../dist/chatgpt/chatgpt-provider.js', import.meta.url).href)};let tokens=0,requests=0;assert.throws(()=>createChatGPTProvider({model:'fixture',accountId:'a'.repeat(64),accessToken:async()=>{tokens++;return 'fixture'},fetch:async()=>{requests++;throw new Error('No network')}}),/core release with request projection/);assert.equal(tokens,0);assert.equal(requests,0);console.log('Legacy core rejected before credentials or network')`
   // Bun's loader flags differ; execute this ordinary Node contract with the installed Node binary.
   const executable = process.versions.bun ? 'node' : process.execPath
   const result = spawnSync(executable, ['--import', pathToFileURL(register).href, '--input-type=module', '-e', script], { encoding: 'utf8', timeout: 10000 })

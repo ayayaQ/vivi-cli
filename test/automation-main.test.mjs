@@ -7,9 +7,9 @@ import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { main } from '../dist/main.js'
 import { CliHost } from '../dist/host.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { FileSessionStore } from '../dist/session.js'
-import { DEFAULT_PREFERENCES, PreferenceStore } from '../dist/preferences.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { FileSessionStore } from '../dist/conversation/session.js'
+import { DEFAULT_PREFERENCES, PreferenceStore } from '../dist/state/preferences.js'
 
 const test = (name, fn) => nodeTest(name, { timeout: 15_000 }, fn)
 const reported = { inputTokens: 4, outputTokens: 2, totalTokens: 6 }

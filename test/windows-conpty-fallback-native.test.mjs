@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { basicProbes, paste, pasteText, finish, restorationProbe }
   from './fixtures/windows-conpty/protocol.mjs'
+import { conptySourcePaths } from './fixtures/windows-conpty/source-layout.mjs'
 
 const fixtures = fileURLToPath(new URL('./fixtures/windows-conpty/', import.meta.url))
 const defaultRepository = fileURLToPath(new URL('../', import.meta.url))
@@ -66,7 +67,7 @@ test('stock Windows ConPTY keeps raw Enter/Ctrl+J fallback, literal paste and cl
 }, async t => {
   assert.equal(process.arch, 'x64', 'This acceptance target is Windows x64')
   const repository = resolve(process.env.VIVI_TEST_CONPTY_REPOSITORY ?? defaultRepository)
-  await access(join(repository, 'src', 'windows-input.ts'))
+  await access(conptySourcePaths(repository).decoder)
   const env = environment()
   const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT
   assert.ok(systemRoot && isAbsolute(systemRoot), 'Windows must provide SystemRoot')

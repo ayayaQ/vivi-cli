@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:net'
 import { request } from 'node:http'
 import { test } from 'node:test'
-import { McpOAuthCallback } from '../dist/mcp-oauth-callback.js'
-import { McpOAuthSession } from '../dist/mcp-oauth-session.js'
+import { McpOAuthCallback } from '../dist/mcp/oauth/mcp-oauth-callback.js'
+import { McpOAuthSession } from '../dist/mcp/oauth/mcp-oauth-session.js'
 
 const endpoint = 'https://mcp.fixture.invalid/mcp', issuer = 'https://auth.fixture.invalid'
 const metadata = { issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`,

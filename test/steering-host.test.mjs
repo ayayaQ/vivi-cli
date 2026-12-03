@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { CliHost } from '../dist/host.js'
-import { newSession, validateSession } from '../dist/session.js'
-import { sendChatTurn, runSteeringCommand, runChatLoop } from '../dist/terminal.js'
+import { newSession, validateSession } from '../dist/conversation/session.js'
+import { sendChatTurn, runSteeringCommand, runChatLoop } from '../dist/terminal/terminal.js'
 
 const settings = { provider: 'openai', model: 'owned-steering-fixture' }
 const answer = (content = 'Done', toolCalls = []) => ({ content, toolCalls })

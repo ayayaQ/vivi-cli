@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createMemoryService } from '@ayayaq/vivi/extensions/memory'
 import { CliHost } from '../dist/host.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { newSession } from '../dist/session.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { newSession } from '../dist/conversation/session.js'
 
 const settings = { provider: 'openai', model: 'fake' }
 const answer = (content = 'Done', toolCalls = []) => ({ content, toolCalls })
@@ -271,7 +271,7 @@ test('public host propagates initial and later known secrets into its independen
   const { mkdtemp, readFile, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  const { FileMemoryStore } = await import('../dist/memory.js')
+  const { FileMemoryStore } = await import('../dist/state/memory.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-host-secret-propagation-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const memory = new FileMemoryStore(directory), secrets = ['initial-known-key']
@@ -293,7 +293,7 @@ test('credentials registered by the user checkpoint block the already captured m
   const { mkdtemp, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  const { FileMemoryStore } = await import('../dist/memory.js')
+  const { FileMemoryStore } = await import('../dist/state/memory.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-memory-checkpoint-secret-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const memory = new FileMemoryStore(directory), secrets = [], saved = persistence()
@@ -389,7 +389,7 @@ test('memory tools preserve legacy store extras and revision bytes while exposin
   const { mkdtemp, readFile, rm, writeFile } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  const { FileMemoryStore } = await import('../dist/memory.js')
+  const { FileMemoryStore } = await import('../dist/state/memory.js')
   const { memoryRevision } = await import('@ayayaq/vivi/extensions/memory')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-memory-tool-legacy-extras-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
@@ -418,8 +418,8 @@ for (const write of [false, true]) {
     const { mkdtemp, rm, writeFile } = await import('node:fs/promises')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const { FileMemoryStore } = await import('../dist/memory.js')
-    const { FileSessionStore } = await import('../dist/session.js')
+    const { FileMemoryStore } = await import('../dist/state/memory.js')
+    const { FileSessionStore } = await import('../dist/conversation/session.js')
     const directory = await mkdtemp(join(tmpdir(), 'vivi-memory-tool-list-cap-'))
     t.after(() => rm(directory, { recursive: true, force: true }))
     const records = Array.from({ length: 12 }, (_, index) => ({ id: `legacy-${index}`, content: `${index}`.padEnd(1000, '\u0000'),

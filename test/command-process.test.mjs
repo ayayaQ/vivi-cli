@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { launchCommandProcess } from '../dist/command-process.js'
-import { commandEnvironment } from '../dist/commands.js'
+import { launchCommandProcess } from '../dist/commands/command-process.js'
+import { commandEnvironment } from '../dist/commands/commands.js'
 
 const input = args => ({ executable: process.execPath, args, cwd: process.cwd(), env: commandEnvironment(process.env) })
 async function absent(pid) {

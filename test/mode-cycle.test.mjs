@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cycleApprovalMode, runChatLoop } from '../dist/terminal.js'
-import { newSession } from '../dist/session.js'
+import { cycleApprovalMode, runChatLoop } from '../dist/terminal/terminal.js'
+import { newSession } from '../dist/conversation/session.js'
 
 function fixture({ mode = 'manual', interactive = true, allow = false, lines = [] } = {}) {
   let taskMode = 'execute'

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { fakeCredentialBackend, fixtureSha256, main, runSyntheticAcceptance } from '../scripts/platform-acceptance-synthetic.mjs'
-import { NativeCredentialStore } from '../dist/credentials.js'
+import { NativeCredentialStore } from '../dist/state/credentials.js'
 
 test('synthetic helper/store report uses only fake commands and current encrypted ChatGPT records', async () => {
   const report = await runSyntheticAcceptance('e'.repeat(40))

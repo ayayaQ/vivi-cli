@@ -5,8 +5,8 @@ import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import { gzipSync, brotliCompressSync, deflateSync, deflateRawSync,
   Gunzip, BrotliDecompress, Inflate } from 'node:zlib'
-import { fetchPublicUrl, PUBLIC_URL_LIMITS } from '../dist/public-url.js'
-import { PublicUrlTransportError } from '../dist/public-url-transport.js'
+import { fetchPublicUrl, PUBLIC_URL_LIMITS } from '../dist/web/public-url.js'
+import { PublicUrlTransportError } from '../dist/web/public-url-transport.js'
 
 const url = 'https://example.com/selected', tick = () => new Promise(resolve => setImmediate(resolve))
 const codecs = [['gzip', gzipSync, Gunzip], ['br', brotliCompressSync, BrotliDecompress], ['deflate', deflateSync, Inflate]]

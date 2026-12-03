@@ -2,8 +2,8 @@
 import { afterEach, expect, test } from 'bun:test'
 import type { TextareaRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import { newSession } from '../src/session.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { newSession } from '../src/conversation/session.js'
 
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })

@@ -2,8 +2,8 @@
 import { afterEach, expect, test } from 'bun:test'
 import { CliRenderEvents } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
-import type { ProgramState, ProgramBlockKind } from '../src/terminal-program-status.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import type { ProgramState, ProgramBlockKind } from '../src/terminal/terminal-program-status.js'
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })
 async function fixture() {

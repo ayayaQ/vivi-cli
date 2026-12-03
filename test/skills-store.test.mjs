@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parseSkillDocument, SKILL_LIMITS } from '@ayayaq/vivi/extensions/skills';
-import { FileSkillStore } from '../dist/skills.js';
+import { FileSkillStore } from '../dist/skills/skills.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 20_000 }, fn);
 // Deliberately excluded from this ordinary remediation. No environment flag or

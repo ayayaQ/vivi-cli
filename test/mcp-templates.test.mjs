@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { expandMcpTemplate } from '../dist/mcp-templates.js'
+import { expandMcpTemplate } from '../dist/mcp/mcp-templates.js'
 
 // Scalar vectors independently transcribed from RFC 6570, with an absolute fixture prefix.
 const values = { var: 'value', hello: 'Hello World!', path: '/foo/bar', x: '1024', y: '768', empty: '' }

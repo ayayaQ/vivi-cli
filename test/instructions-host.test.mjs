@@ -5,9 +5,9 @@ import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { runInstructionsCommand } from '../dist/terminal.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { runInstructionsCommand } from '../dist/terminal/terminal.js'
 const call = (name, arguments_, id) => ({ name, arguments: arguments_, id })
 const create = (id = 'create') => call('workspace_create_text', { path: 'src/new.txt', content: 'Ordinary project text\n' }, id)
 const results = result => result.history.filter(message => message.kind === 'tool_result').map(message => ({ ...message, body: JSON.parse(message.content) }))

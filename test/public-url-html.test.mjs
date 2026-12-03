@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { decodePublicUrlHtmlEntities, extractPublicUrlHtml, PUBLIC_URL_HTML_EXTRACTION_VERSION } from '../dist/public-url-html.js'
+import { decodePublicUrlHtmlEntities, extractPublicUrlHtml, PUBLIC_URL_HTML_EXTRACTION_VERSION } from '../dist/web/public-url-html.js'
 
 const extract = value => extractPublicUrlHtml(value, () => {})
 const maxSourceBytes = 1024 * 1024
 
 test('HTML extraction identifies its named-entity subset and uses only inert built-ins', async () => {
   assert.match(PUBLIC_URL_HTML_EXTRACTION_VERSION, /subset/)
-  const source = await readFile(new URL('../src/public-url-html.ts', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../src/web/public-url-html.ts', import.meta.url), 'utf8')
   assert(!/\b(?:fetch|eval|Function|XMLHttpRequest|DOMParser|require)\s*\(/.test(source))
   assert(!/^import .* from /m.test(source))
   const originalFetch = globalThis.fetch

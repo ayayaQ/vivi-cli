@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseUserShellInput, validateUserShellScript, userShellArguments, userShellContext } from '../dist/user-shell.js'
-import { newSession, validateSession } from '../dist/session.js'
+import { parseUserShellInput, validateUserShellScript, userShellArguments, userShellContext } from '../dist/commands/user-shell.js'
+import { newSession, validateSession } from '../dist/conversation/session.js'
 
 test('only the literal live-input prefix selects a shell and the remaining script is preserved exactly', () => {
   const script = ' printf "%s\\n" "two words" | cat\n# second line\npwd\n'

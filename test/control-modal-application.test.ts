@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { TextareaRenderable, TextRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
 import { main } from '../src/main.js'
-import { OpenTuiIO } from '../src/tui.js'
-import { PreferenceStore } from '../src/preferences.js'
-import type { ChatGptAuth } from '../src/chatgpt-controls.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import { PreferenceStore } from '../src/state/preferences.js'
+import type { ChatGptAuth } from '../src/chatgpt/chatgpt-controls.js'
 
 // Never probe a native credential vault or browser from UI integration fixtures.
 const offlineCredentials = {

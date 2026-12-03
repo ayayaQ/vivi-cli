@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
-import { fetchPublicUrl, preparePublicUrl, publicUrlContainsSecret, PUBLIC_URL_LIMITS } from '../dist/public-url.js'
-import { PublicUrlTransportError } from '../dist/public-url-transport.js'
+import { fetchPublicUrl, preparePublicUrl, publicUrlContainsSecret, PUBLIC_URL_LIMITS } from '../dist/web/public-url.js'
+import { PublicUrlTransportError } from '../dist/web/public-url-transport.js'
 const selected = 'https://example.com/selected?ordinary=value'
 const tick = () => new Promise(resolve => setImmediate(resolve))
 function bodyResponse(text, fields = {}) {

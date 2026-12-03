@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { estimateContext } from '@ayayaq/vivi';
-import { OutputSchema, OutputSchemaError, OUTPUT_SCHEMA_LIMITS, OUTPUT_SCHEMA_DIALECT, loadOutputSchema } from '../dist/output-schema.js';
+import { OutputSchema, OutputSchemaError, OUTPUT_SCHEMA_LIMITS, OUTPUT_SCHEMA_DIALECT, loadOutputSchema } from '../dist/automation/output-schema.js';
 const matches = (code, phase = 'configuration') => error => {
   assert(error instanceof OutputSchemaError);
   assert.equal(error.code, code);

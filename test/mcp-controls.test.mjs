@@ -5,9 +5,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { manageMcp } from '../dist/mcp-controls.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { manageMcp } from '../dist/mcp/mcp-controls.js'
 const scriptArgs = [...(process.versions.bun ? ['--no-install'] : []), fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))]
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-mcp-ui-'))

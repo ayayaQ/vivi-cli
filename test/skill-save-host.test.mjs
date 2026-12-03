@@ -5,8 +5,8 @@ import { mkdtemp, realpath, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { InstalledSkillStore } from '../dist/installed-skills.js'
-import { newSession } from '../dist/session.js'
+import { InstalledSkillStore } from '../dist/skills/installed-skills.js'
+import { newSession } from '../dist/conversation/session.js'
 const content = '---\nname: brief-summary\ndescription: Summarize supplied text.\n---\n\nReturn three factual points.\n'
 const call = { id: 'save-1', name: 'save_skill', arguments: { name: 'brief-summary', content, expectedRevision: null } }
 const answer = (toolCalls = []) => ({ content: '', toolCalls })

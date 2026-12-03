@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import type { Renderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { createTestRenderer } from '@opentui/core/testing'
-import { OpenTuiIO } from '../src/tui.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
 
 const fixtures: OpenTuiIO[] = []
 afterEach(() => { for (const io of fixtures.splice(0)) io.close() })

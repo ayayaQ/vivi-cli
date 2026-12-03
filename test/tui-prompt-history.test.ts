@@ -5,10 +5,10 @@ import { createTestRenderer } from '@opentui/core/testing'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OpenTuiIO } from '../src/tui.js'
-import type { OpenTuiOptions } from '../src/tui.js'
-import { PromptHistoryStore } from '../src/prompt-history.js'
-import { newSession } from '../src/session.js'
+import { OpenTuiIO } from '../src/terminal/tui/tui.js'
+import type { OpenTuiOptions } from '../src/terminal/tui/tui.js'
+import { PromptHistoryStore } from '../src/state/prompt-history.js'
+import { newSession } from '../src/conversation/session.js'
 
 const active: OpenTuiIO[] = []
 afterEach(() => { for (const io of active.splice(0)) io.close() })

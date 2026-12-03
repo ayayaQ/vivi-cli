@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ProjectInstructions, INSTRUCTION_LIMIT_BYTES } from '../dist/instructions.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
+import { ProjectInstructions, INSTRUCTION_LIMIT_BYTES } from '../dist/workspace/instructions.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
 
 const signal = () => new AbortController().signal
 async function fixture(t) {

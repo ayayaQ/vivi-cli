@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CliHost } from '../dist/host.js'
-import { createBuiltinToolset } from '../dist/tools.js'
-import { newSession } from '../dist/session.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
+import { newSession } from '../dist/conversation/session.js'
 import { createToolRegistry } from '@ayayaq/vivi/extensions'
 import { calculatorExtension } from '@ayayaq/vivi/extensions/calculator'
 

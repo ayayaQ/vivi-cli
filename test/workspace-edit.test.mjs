@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import fs from 'node:fs/promises'
 import { join, basename } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_TOOL_NAMES } from '../dist/workspace.js'
-import { WORKSPACE_MUTATION_TOOL_NAMES, workspaceRevision, WorkspaceCommitError } from '../dist/workspace-edit.js'
-import { createBuiltinToolset } from '../dist/tools.js'
+import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_TOOL_NAMES } from '../dist/workspace/workspace.js'
+import { WORKSPACE_MUTATION_TOOL_NAMES, workspaceRevision, WorkspaceCommitError } from '../dist/workspace/workspace-edit.js'
+import { createBuiltinToolset } from '../dist/tools/tools.js'
 const signal = () => new AbortController().signal
 async function fixture(t) {
   const directory = await fs.mkdtemp(join(tmpdir(), 'vivi-text-edit-'))

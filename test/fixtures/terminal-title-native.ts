@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { CliRenderEvents } from '@opentui/core'
 import type { CliRenderer } from '@opentui/core'
-import { OpenTuiIO } from '../../src/tui.js'
-import { newSession } from '../../src/session.js'
+import { OpenTuiIO } from '../../src/terminal/tui/tui.js'
+import { newSession } from '../../src/conversation/session.js'
 
 // Scripted offline PTY coverage, with no provider, account or physical UI input.
 const io = await OpenTuiIO.create({ secrets: ['fake-title-pty-secret'] })

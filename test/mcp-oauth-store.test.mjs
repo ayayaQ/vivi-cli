@@ -5,8 +5,8 @@ import { mkdtemp, readFile, writeFile, readdir, chmod, link, symlink, rm } from 
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { test } from 'node:test'
-import { McpOAuthStore } from '../dist/mcp-oauth-store.js'
-import { NativeCredentialStore } from '../dist/credentials.js'
+import { McpOAuthStore } from '../dist/mcp/oauth/mcp-oauth-store.js'
+import { NativeCredentialStore } from '../dist/state/credentials.js'
 
 const endpoint = 'https://mcp.fixture.invalid/mcp'
 const client = { id: 'fixture-public-client', issuer: 'https://auth.fixture.invalid', redirectPort: 9876, redirectPath: '/callback', scopes: ['read'] }
@@ -168,7 +168,7 @@ test('separate processes cannot race refresh; OS releases crash lease and normal
   const keyStore = () => ({ status: async () => ({ available: true, label: 'Fixture' }), load: async () => syntheticKey, save: async () => { throw Error('unexpected synthetic key save') } })
   const store = new McpOAuthStore(directory, { keyStore }), saved = await store.saveClient('example', endpoint, client)
   const record = await store.saveTokens('example', endpoint, saved.revision, tokens)
-  const module = new URL('../dist/mcp-oauth-store.js', import.meta.url).href
+  const module = new URL('../dist/mcp/oauth/mcp-oauth-store.js', import.meta.url).href
   const source = `import { McpOAuthStore } from ${JSON.stringify(module)}; const store = new McpOAuthStore(${JSON.stringify(directory)}, {keyStore:()=>({status:async()=>({available:true,label:'Fixture'}),load:async()=>${JSON.stringify(syntheticKey)},save:async()=>{throw Error('unexpected')}})}); await store.refreshTokens('example', ${JSON.stringify(endpoint)}, ${JSON.stringify(record.revision)}, async initial => { process.stdout.write('locked\\n'); await new Promise(resolve=>process.stdin.once('data',resolve)); return initial });`
   child = spawn(process.execPath, ['--input-type=module', '-e', source], { stdio: ['pipe', 'pipe', 'pipe'] })
   closed = new Promise(resolve => child.once('close', resolve))

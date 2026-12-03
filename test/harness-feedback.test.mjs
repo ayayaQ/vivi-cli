@@ -5,9 +5,9 @@ import fs from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
-import { newSession, SessionCommitError } from '../dist/session.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
-import { workspaceRevision, WorkspaceCommitError } from '../dist/workspace-edit.js'
+import { newSession, SessionCommitError } from '../dist/conversation/session.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { workspaceRevision, WorkspaceCommitError } from '../dist/workspace/workspace-edit.js'
 
 async function directory(t) {
   const root = await fs.mkdtemp(join(tmpdir(), 'vivi-harness-feedback-'))

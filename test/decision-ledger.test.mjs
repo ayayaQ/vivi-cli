@@ -10,10 +10,10 @@ import { tmpdir } from 'node:os';
 import {
   FileDecisionLedger, DecisionLedgerError, DecisionLedgerCommitError, validateDecisionLedgerRecord,
   MAX_DECISION_LEDGER_ROWS, MAX_DECISION_LEDGER_BYTES
-} from '../dist/decision-ledger.js';
+} from '../dist/permissions/decision-ledger.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 20_000 }, fn);
-const moduleUrl = new URL('../dist/decision-ledger.js', import.meta.url).href;
+const moduleUrl = new URL('../dist/permissions/decision-ledger.js', import.meta.url).href;
 const time = '2026-10-08T00:00:00.000Z';
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 function record(overrides = {}) {

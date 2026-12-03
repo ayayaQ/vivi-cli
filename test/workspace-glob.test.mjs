@@ -8,8 +8,8 @@ import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { spawnSync } from 'node:child_process'
 import { createToolRegistry } from '@ayayaq/vivi/extensions'
-import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_LIMITS } from '../dist/workspace.js'
-import { createWorkspaceGlobMatcher } from '../dist/workspace-glob.js'
+import { ReadOnlyWorkspace, createWorkspaceExtension, WORKSPACE_LIMITS } from '../dist/workspace/workspace.js'
+import { createWorkspaceGlobMatcher } from '../dist/workspace/workspace-glob.js'
 
 const signal = () => new AbortController().signal
 async function fixture(t, secrets = [], privatePaths = []) {
@@ -186,7 +186,7 @@ test('globstars include permitted Unicode line separators in names and directory
 })
 
 test('a normal ESM stdin library consumer can use the matcher with inherited module flags', () => {
-  const source = `import { createWorkspaceGlobMatcher } from ${JSON.stringify(new URL('../dist/workspace-glob.js', import.meta.url).href)};
+  const source = `import { createWorkspaceGlobMatcher } from ${JSON.stringify(new URL('../dist/workspace/workspace-glob.js', import.meta.url).href)};
     const matcher = createWorkspaceGlobMatcher('**/*.txt', new AbortController().signal, 1000);
     try { console.log(await matcher.matches('src/readme.txt')); } finally { await matcher.close(); }`
   for (const args of [['--input-type=module'], ['--input-type', 'module']]) {

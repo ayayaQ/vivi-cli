@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { main, parseArguments, HELP } from '../dist/main.js'
 import { CliHost } from '../dist/host.js'
-import { FileSessionStore } from '../dist/session.js'
-import { WORKSPACE_TOOL_NAMES } from '../dist/workspace.js'
+import { FileSessionStore } from '../dist/conversation/session.js'
+import { WORKSPACE_TOOL_NAMES } from '../dist/workspace/workspace.js'
 
 const reply = { content: 'Done', toolCalls: [] }
 async function fixture(t) {

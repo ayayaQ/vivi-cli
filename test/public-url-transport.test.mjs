@@ -6,9 +6,9 @@ import { X509Certificate } from 'node:crypto'
 import { Duplex, PassThrough } from 'node:stream'
 import { globalAgent, request as httpsRequest } from 'node:https'
 import { createPublicUrlTransport, isPublicUrlAddress, PUBLIC_URL_REQUEST_HEADERS,
-  PUBLIC_URL_TRANSPORT_LIMITS, PublicUrlTransportError } from '../dist/public-url-transport.js'
+  PUBLIC_URL_TRANSPORT_LIMITS, PublicUrlTransportError } from '../dist/web/public-url-transport.js'
 import { gzipSync, brotliCompressSync, deflateSync } from 'node:zlib'
-import { fetchPublicUrl } from '../dist/public-url.js'
+import { fetchPublicUrl } from '../dist/web/public-url.js'
 
 // Every DNS answer and TLS socket is inert. Some fixtures use the real native
 // HTTP parser over a controlled in-memory duplex, never a real network socket.

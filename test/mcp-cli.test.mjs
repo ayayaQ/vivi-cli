@@ -6,10 +6,10 @@ import { chmod, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { main } from '../dist/main.js'
-import { isMcpCliCommand, parseMcpCliArguments, runMcpCli } from '../dist/mcp-cli.js'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { McpOAuthControls } from '../dist/mcp-oauth-controls.js'
+import { isMcpCliCommand, parseMcpCliArguments, runMcpCli } from '../dist/mcp/mcp-cli.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpOAuthControls } from '../dist/mcp/oauth/mcp-oauth-controls.js'
 
 function ioFixture(approval = false, interactive = false) {
   return { output: '', approvals: [], closed: false, canAutoReview: interactive,

@@ -8,12 +8,12 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AutoReviewController, AUTO_REVIEW_THRESHOLDS, autoReviewPolicy,
-  reviewContainsSecret, reviewDigest, reviewIsSensitive, reviewFallbackDescription, AUTO_REVIEW_SHARING_REVISION, AUTO_REVIEW_POLICY_REVISION } from '../dist/auto-review.js'
+  reviewContainsSecret, reviewDigest, reviewIsSensitive, reviewFallbackDescription, AUTO_REVIEW_SHARING_REVISION, AUTO_REVIEW_POLICY_REVISION } from '../dist/permissions/auto-review.js'
 import { CliHost } from '../dist/host.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { FileSessionStore, newSession, SessionCommitError } from '../dist/session.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { FileSessionStore, newSession, SessionCommitError } from '../dist/conversation/session.js'
 import { decisionProviderForSession, deferredDecisionProvider } from '../dist/main.js'
-import { TerminalIO, runChatLoop } from '../dist/terminal.js'
+import { TerminalIO, runChatLoop } from '../dist/terminal/terminal.js'
 import { PassThrough } from 'node:stream'
 
 function fixture(options = {}) {

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
-import { createProgramStatusSink, TerminalProgramStatus } from '../dist/terminal-program-status.js'
-import { TerminalIO } from '../dist/terminal.js'
+import { createProgramStatusSink, TerminalProgramStatus } from '../dist/terminal/terminal-program-status.js'
+import { TerminalIO } from '../dist/terminal/terminal.js'
 const frame = (state, kind) => `\x1b]7501;state=${state}${state === 'clear' ? '' : ':app=vivi-cli'}${kind ? `:kind=${kind}` : ''}\x1b\\`
 function output(ready = true) {
   const stream = new EventEmitter(); stream.isTTY = true; stream.bytes = []

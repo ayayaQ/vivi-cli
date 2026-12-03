@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { basicProbes, repeatProbes, paste, pasteText, finish, restorationProbe, expectedProbes }
   from './fixtures/windows-conpty/protocol.mjs'
+import { conptySourcePaths } from './fixtures/windows-conpty/source-layout.mjs'
 
 import { verifyPinnedBackend, pinnedRelease, pinnedArchiveSha256 } from './fixtures/windows-conpty/pinned-backend.mjs'
 
@@ -78,7 +79,7 @@ test('pinned Microsoft WT1.24 ConPTY preserves the exact mode1 Bun transport', {
   const repository = resolve(process.env.VIVI_TEST_CONPTY_REPOSITORY ?? defaultRepository)
   const expectation = process.env.VIVI_TEST_CONPTY_EXPECT ?? 'fixed'
   assert.ok(expectation === 'fixed' || expectation === 'legacy')
-  await access(join(repository, 'src', 'windows-input.ts'))
+  await access(conptySourcePaths(repository).decoder)
   const backend = await verifyPinnedBackend(process.env.VIVI_TEST_CONPTY_PINNED_DIRECTORY)
   const env = environment()
   const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT

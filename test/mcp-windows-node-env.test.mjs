@@ -10,7 +10,7 @@ import { join, win32 } from 'node:path'
 import { test } from 'node:test'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
-import { launchWindowsMcp } from '../dist/mcp-windows.js'
+import { launchWindowsMcp } from '../dist/mcp/mcp-windows.js'
 
 const fixtureFile = fileURLToPath(new URL('./fixtures/mcp-discovery-server.mjs', import.meta.url))
 const directScript = fileURLToPath(new URL('./fixtures/mcp-windows-direct-node.ps1', import.meta.url))

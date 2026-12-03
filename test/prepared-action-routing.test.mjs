@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { routePreparedAction } from '@ayayaq/vivi/decisions'
 import { CliHost } from '../dist/host.js'
-import { newSession } from '../dist/session.js'
-import { FileMemoryStore } from '../dist/memory.js'
+import { newSession } from '../dist/conversation/session.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
 
 // Domain-neutral fixtures also used by the desktop host. Literal identities are
 // opaque keys: no path normalization, permission inference or execution callback.

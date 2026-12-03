@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { main } from '../dist/main.js'
-import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands.js'
+import { TrustedCommandWorkspace, captureCommandEnvironment } from '../dist/commands/commands.js'
 
 for (const interactive of [false, true]) for (const prompt of [undefined, 'Start the offline fixture']) test(`${interactive ? 'interactive application' : 'accessible'} ${prompt ? 'one-shot' : 'exit'} reports unconfirmed tree cleanup, fails and retains the session lock`, async t => {
   const root = await mkdtemp(join(tmpdir(), 'vivi-main-process-cleanup-')), directory = join(root, 'state')

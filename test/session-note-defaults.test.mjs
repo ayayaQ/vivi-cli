@@ -5,8 +5,8 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main } from '../dist/main.js'
-import { FileMemoryStore } from '../dist/memory.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
+import { FileMemoryStore } from '../dist/state/memory.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
 
 const answer = (toolCalls = []) => ({ content: toolCalls.length ? '' : 'Done', toolCalls })
 const noteCall = { id: 'set-note', name: 'note_set', arguments: { key: 'task', value: 'Fixture note', expectedRevision: 0 } }

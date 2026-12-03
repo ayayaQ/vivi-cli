@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createOpenAIProvider } from '@ayayaq/vivi/providers/openai'
 import { CliHost } from '../dist/host.js'
-import { FileImageAssets } from '../dist/image-assets.js'
-import { ReadOnlyWorkspace } from '../dist/workspace.js'
-import { FileSessionStore, newSession } from '../dist/session.js'
-import { replayCliConversationDocument } from '../dist/conversation-records.js'
+import { FileImageAssets } from '../dist/images/image-assets.js'
+import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { FileSessionStore, newSession } from '../dist/conversation/session.js'
+import { replayCliConversationDocument } from '../dist/conversation/conversation-records.js'
 
 test('steering preserves image tool batches, fresh project guidance and version-2 canonical replay', async t => {
   const directory = await fs.mkdtemp(join(tmpdir(), 'vivi-steering-context-'))

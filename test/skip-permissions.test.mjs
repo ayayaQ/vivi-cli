@@ -5,12 +5,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
-import { AutoReviewController } from '../dist/auto-review.js'
+import { AutoReviewController } from '../dist/permissions/auto-review.js'
 import { CliHost } from '../dist/host.js'
-import { newSession, SessionCommitError } from '../dist/session.js'
-import { TrustedCommandWorkspace } from '../dist/commands.js'
-import { runModeControl, selectApprovalMode, SKIP_PERMISSIONS_DISCLOSURE } from '../dist/terminal.js'
-import { conversationModeLabel } from '../dist/task-mode.js'
+import { newSession, SessionCommitError } from '../dist/conversation/session.js'
+import { TrustedCommandWorkspace } from '../dist/commands/commands.js'
+import { runModeControl, selectApprovalMode, SKIP_PERMISSIONS_DISCLOSURE } from '../dist/terminal/terminal.js'
+import { conversationModeLabel } from '../dist/permissions/task-mode.js'
 
 function controllerFixture({ eligible = true, review = 'model-review', secret = false, configuredReviewer = false } = {}) {
   const state = { binding: 'chat-account:workspace:trust-v1', available: true, human: 0, reviews: 0, audits: 0, commits: 0, notices: [], secrets: [] }

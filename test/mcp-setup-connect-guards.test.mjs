@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import { mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { McpHttpTransport } from '../dist/mcp-http-transport.js'
-import { McpSetupService } from '../dist/mcp-setup.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpHttpTransport } from '../dist/mcp/mcp-http-transport.js'
+import { McpSetupService } from '../dist/mcp/mcp-setup.js'
 
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const signal = () => new AbortController().signal

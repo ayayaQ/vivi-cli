@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliHost } from '../dist/host.js'
 import { parseArguments, providerForSession, decisionProviderForSession, deferredDecisionProvider } from '../dist/main.js'
-import { FileSessionStore, newSession, validateSession } from '../dist/session.js'
-import { ModelCatalog, parseModelCatalog, hydrateModelCapabilities, contextLimitsForModel } from '../dist/models.js'
-import { validatePreferences } from '../dist/preferences.js'
+import { FileSessionStore, newSession, validateSession } from '../dist/conversation/session.js'
+import { ModelCatalog, parseModelCatalog, hydrateModelCapabilities, contextLimitsForModel } from '../dist/providers/models.js'
+import { validatePreferences } from '../dist/state/preferences.js'
 import { DEFAULT_PREFERENCES } from '../dist/application.js'
-import { createCredentialStore } from '../dist/credentials.js'
-import { selectApprovalMode } from '../dist/terminal.js'
+import { createCredentialStore } from '../dist/state/credentials.js'
+import { selectApprovalMode } from '../dist/terminal/terminal.js'
 const answer = (content = 'Hello', calls) => ({ model: 'deepseek-flash', choices: [{ finish_reason: calls ? 'tool_calls' : 'stop', message: { role: 'assistant', content,
   reasoning_content: 'Native private reasoning', ...(calls ? { tool_calls: calls } : {}) } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15,
   prompt_cache_hit_tokens: 3, prompt_cache_miss_tokens: 7 } })

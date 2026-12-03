@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PassThrough } from 'node:stream'
 import { setImmediate as tick } from 'node:timers/promises'
-import { bindBackgroundProcessControls, runProcessControl } from '../dist/process-controls.js'
-import { TerminalIO } from '../dist/terminal.js'
+import { bindBackgroundProcessControls, runProcessControl } from '../dist/commands/process-controls.js'
+import { TerminalIO } from '../dist/terminal/terminal.js'
 const id = '11111111-1111-4111-8111-111111111111'
 const job = { executionId: id, executable: 'node', args: ['dev.mjs'], cwd: '/project', state: 'running', background: true, cleanupConfirmed: false, totalBytes: 0, truncated: false }
 function fixture() {

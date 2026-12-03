@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTerminalTitleSink, formatTerminalTitle, TerminalTitleController } from '../dist/terminal-title.js'
+import { createTerminalTitleSink, formatTerminalTitle, TerminalTitleController } from '../dist/terminal/terminal-title.js'
 
 test('short state comes first and idle has no prefix', () => {
   assert.equal(formatTerminalTitle('Fix login', 'input'), '[!] vivi · Fix login')

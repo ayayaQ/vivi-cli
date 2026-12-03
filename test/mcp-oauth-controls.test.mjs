@@ -6,10 +6,10 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { McpConfigStore } from '../dist/mcp-config.js'
-import { manageMcp } from '../dist/mcp-controls.js'
-import { McpManager } from '../dist/mcp-manager.js'
-import { McpOAuthControls } from '../dist/mcp-oauth-controls.js'
+import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { manageMcp } from '../dist/mcp/mcp-controls.js'
+import { McpManager } from '../dist/mcp/mcp-manager.js'
+import { McpOAuthControls } from '../dist/mcp/oauth/mcp-oauth-controls.js'
 
 const endpoint = 'https://mcp.controls.fixture.invalid/mcp', issuer = 'https://auth.controls.fixture.invalid'
 const server = { transport: 'http', id: 'remote', label: 'Owned OAuth fixture', endpoint,
@@ -179,7 +179,7 @@ for (const protocol of ['legacy', '2026-07-28']) test(`${protocol} explicit sign
 })
 
 for (const protocol of ['legacy', '2026-07-28']) test(`${protocol} signed-in template read keeps exact human approval and bearer-free durable evidence`, async t => {
-  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/session.js')
+  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/conversation/session.js')
   const subject = await fixture(t, { protocol, templates: true }), signInIo = ioFixture([true, true])
   assert.equal(await subject.signIn(signInIo), true)
   const operation = await subject.prepare('resourceTemplates'), approvals = []
@@ -630,7 +630,7 @@ for (const action of ['abort', 'close-io', 'configuration']) test(`${action} aft
 })
 
 test('OAuth secrets are redacted from tool outputs, host approvals, model input, history and persisted session files', async t => {
-  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/session.js')
+  const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/conversation/session.js')
   const subject = await fixture(t, { toolText: 'fixture-secret-access-token-1 fixture-secret-refresh-token fixture-secret-authorization-code' })
   assert.equal(await subject.signIn(), true)
   const operation = await subject.prepare(), approvals = [], inputs = [], directory = join(subject.directory, 'sessions')

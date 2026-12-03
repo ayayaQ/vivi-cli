@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArguments, main } from '../dist/main.js'
 import { CliHost } from '../dist/host.js'
-import { FileSkillStore } from '../dist/skills.js'
-import { newSession } from '../dist/session.js'
-import { runSkillsCommand } from '../dist/terminal.js'
+import { FileSkillStore } from '../dist/skills/skills.js'
+import { newSession } from '../dist/conversation/session.js'
+import { runSkillsCommand } from '../dist/terminal/terminal.js'
 const answer = () => ({ content: 'Drafted', toolCalls: [] })
 const settings = { provider: 'openai', model: 'fake' }
 const io = () => ({ output: '', results: [], lifecycle: [], runStarted() { this.lifecycle.push('started') }, runFinished() { this.lifecycle.push('finished') }, write(text) { this.output += text }, result(result) { this.results.push(result) }, onCancel() { return () => {} } })
