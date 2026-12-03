@@ -172,8 +172,11 @@ public static class ViviNativeCredentials {
   exit 2
 }`
 
-function windowsCredentialCommand(operation: 'status' | 'load' | 'save', provider?: NativeCredentialSlot,
-  key?: string): CredentialCommand {
+function windowsCredentialCommand(
+  operation: 'status' | 'load' | 'save',
+  provider?: NativeCredentialSlot,
+  key?: string,
+): CredentialCommand {
   // Use the installed system helper rather than a PATH-searchable executable or user PowerShell profile.
   const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
   if (!/^[a-z]:[\\/]/i.test(systemRoot) || systemRoot.includes('\0')) {
@@ -184,7 +187,7 @@ function windowsCredentialCommand(operation: 'status' | 'load' | 'save', provide
     args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_CREDENTIAL_SCRIPT],
     // Only ASCII allowlisted headers are interpreted. The UTF-8 remainder is opaque secret data.
     stdin: operation === 'status' ? 'status\n' : `${operation}\n${provider}\n${key ?? ''}`,
-    captureStdout: operation === 'load'
+    captureStdout: operation === 'load',
   }
 }
 
@@ -203,9 +206,12 @@ export interface CredentialStore {
 
 /** Provider-independent syntax checks, not authentication or a provider-specific prefix check. */
 export function validateApiKey(value: unknown): string {
-  if (typeof value !== 'string' || value.length > MAX_API_KEY_LENGTH ||
+  if (
+    typeof value !== 'string' ||
+    value.length > MAX_API_KEY_LENGTH ||
     /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/.test(value) ||
-    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)) {
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)
+  ) {
     throw new Error('API key must be 1–4096 characters without control characters')
   }
   const key = value.trim()
@@ -231,22 +237,32 @@ export interface CredentialCommandResult {
   stderrPresent: boolean
 }
 
-export type CredentialProcessRunner = (command: CredentialCommand) => Promise<CredentialCommandResult>
+export type CredentialProcessRunner = (
+  command: CredentialCommand,
+) => Promise<CredentialCommandResult>
 
 /** Bounded, no-shell process execution. No child diagnostics or original errors escape. */
-export const runCredentialCommand: CredentialProcessRunner = async (request) => {
+export const runCredentialCommand: CredentialProcessRunner = async request => {
   const timeoutMs = request.timeoutMs ?? CREDENTIAL_PROCESS_TIMEOUT_MS
   const maxOutputBytes = request.maxOutputBytes ?? MAX_CREDENTIAL_OUTPUT_BYTES
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > CREDENTIAL_PROCESS_TIMEOUT_MS ||
-    !Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > MAX_CREDENTIAL_OUTPUT_BYTES ||
-    Buffer.byteLength(request.stdin ?? '') > MAX_CREDENTIAL_INPUT_BYTES) {
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > CREDENTIAL_PROCESS_TIMEOUT_MS ||
+    !Number.isSafeInteger(maxOutputBytes) ||
+    maxOutputBytes < 1 ||
+    maxOutputBytes > MAX_CREDENTIAL_OUTPUT_BYTES ||
+    Buffer.byteLength(request.stdin ?? '') > MAX_CREDENTIAL_INPUT_BYTES
+  ) {
     throw new Error('Invalid credential process limits')
   }
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof spawn>
     try {
       child = spawn(request.command, [...request.args], {
-        shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']
+        shell: false,
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
       })
     } catch {
       reject(new Error('OS credential helper could not start'))
@@ -284,13 +300,14 @@ export const runCredentialCommand: CredentialProcessRunner = async (request) => 
     child.stderr?.on('error', () => fail('OS credential helper failed'))
     child.stdin?.on('error', () => fail('OS credential helper failed'))
     child.on('error', () => fail('OS credential helper could not start'))
-    child.on('close', (exitCode) => {
+    child.on('close', exitCode => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       let stdout = ''
       try {
-        if (request.captureStdout) stdout = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+        if (request.captureStdout)
+          stdout = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
       } catch {
         reject(new Error('OS credential helper returned invalid text'))
         return
@@ -327,9 +344,12 @@ export class NativeCredentialStore implements CredentialStore {
 
   private async run(request: CredentialCommand): Promise<CredentialCommandResult> {
     const result = await this.runner(request)
-    if (typeof result.stdout !== 'string' || Buffer.byteLength(result.stdout) > MAX_CREDENTIAL_OUTPUT_BYTES ||
+    if (
+      typeof result.stdout !== 'string' ||
+      Buffer.byteLength(result.stdout) > MAX_CREDENTIAL_OUTPUT_BYTES ||
       typeof result.stderrPresent !== 'boolean' ||
-      (result.exitCode !== null && (!Number.isSafeInteger(result.exitCode) || result.exitCode < 0))) {
+      (result.exitCode !== null && (!Number.isSafeInteger(result.exitCode) || result.exitCode < 0))
+    ) {
       throw new Error('OS credential helper returned an invalid result')
     }
     return result
@@ -337,23 +357,37 @@ export class NativeCredentialStore implements CredentialStore {
 
   async status(): Promise<CredentialStoreStatus> {
     const unavailable = (): CredentialStoreStatus => ({
-      available: false, label: this.label,
+      available: false,
+      label: this.label,
       detail: this.supported
         ? 'OS credential storage is unavailable or locked. Use an API key for this session only.'
-        : 'Secure credential persistence is not supported on this platform. Use an API key for this session only.'
+        : 'Secure credential persistence is not supported on this platform. Use an API key for this session only.',
     })
     if (!this.supported) return unavailable()
     try {
-      const result = await this.run(this.platform === 'darwin'
-        ? { command: '/usr/bin/security', args: ['default-keychain', '-d', 'user'], captureStdout: false }
-        : this.platform === 'win32' ? windowsCredentialCommand('status')
-        : { command: 'secret-tool', args: ['lookup', 'application', service, 'credential-probe', 'availability'],
-          captureStdout: false })
+      const result = await this.run(
+        this.platform === 'darwin'
+          ? {
+              command: '/usr/bin/security',
+              args: ['default-keychain', '-d', 'user'],
+              captureStdout: false,
+            }
+          : this.platform === 'win32'
+            ? windowsCredentialCommand('status')
+            : {
+                command: 'secret-tool',
+                args: ['lookup', 'application', service, 'credential-probe', 'availability'],
+                captureStdout: false,
+              },
+      )
       // libsecret returns 1 without stderr for a missing item, and 1 with stderr on service errors.
-      const available = !result.stderrPresent && (result.exitCode === 0 ||
-        (this.platform === 'linux' && result.exitCode === 1))
+      const available =
+        !result.stderrPresent &&
+        (result.exitCode === 0 || (this.platform === 'linux' && result.exitCode === 1))
       return available ? { available: true, label: this.label } : unavailable()
-    } catch { return unavailable() }
+    } catch {
+      return unavailable()
+    }
   }
 
   async load(provider: CredentialProviderName): Promise<string | undefined> {
@@ -363,17 +397,39 @@ export class NativeCredentialStore implements CredentialStore {
   private async loadSlot(provider: NativeCredentialSlot): Promise<string | undefined> {
     if (!this.supported) return undefined
     try {
-      const result = await this.run(this.platform === 'darwin'
-        ? { command: '/usr/bin/security', args: ['find-generic-password', '-s', service, '-a', provider, '-w'],
-          captureStdout: true }
-        : this.platform === 'win32' ? windowsCredentialCommand('load', provider)
-        : { command: 'secret-tool', args: ['lookup', 'application', service, 'provider', provider], captureStdout: true })
+      const result = await this.run(
+        this.platform === 'darwin'
+          ? {
+              command: '/usr/bin/security',
+              args: ['find-generic-password', '-s', service, '-a', provider, '-w'],
+              captureStdout: true,
+            }
+          : this.platform === 'win32'
+            ? windowsCredentialCommand('load', provider)
+            : {
+                command: 'secret-tool',
+                args: ['lookup', 'application', service, 'provider', provider],
+                captureStdout: true,
+              },
+      )
       // security exits 44 for errSecItemNotFound. Secret Service missing items produce no output/diagnostics.
-      if ((this.platform === 'darwin' && result.exitCode === 44 && !result.stdout) ||
-        (this.platform === 'win32' && result.exitCode === 3 && !result.stderrPresent && !result.stdout) ||
-        (this.platform === 'linux' && result.exitCode === 1 && !result.stderrPresent && !result.stdout)) return undefined
+      if (
+        (this.platform === 'darwin' && result.exitCode === 44 && !result.stdout) ||
+        (this.platform === 'win32' &&
+          result.exitCode === 3 &&
+          !result.stderrPresent &&
+          !result.stdout) ||
+        (this.platform === 'linux' &&
+          result.exitCode === 1 &&
+          !result.stderrPresent &&
+          !result.stdout)
+      )
+        return undefined
       if (result.exitCode !== 0 || result.stderrPresent) throw new Error('Credential read failed')
-      if (this.platform === 'win32' && Buffer.byteLength(result.stdout) > MAX_WINDOWS_CREDENTIAL_BYTES) {
+      if (
+        this.platform === 'win32' &&
+        Buffer.byteLength(result.stdout) > MAX_WINDOWS_CREDENTIAL_BYTES
+      ) {
         throw new Error('Invalid credential size')
       }
       const key = this.platform === 'darwin' ? decodeMacKey(result.stdout) : result.stdout
@@ -383,7 +439,9 @@ export class NativeCredentialStore implements CredentialStore {
       if (validated !== key) throw new Error('Invalid credential encoding')
       return validated
     } catch {
-      throw new Error('Unable to read from OS credential storage. Use an API key for this session only.')
+      throw new Error(
+        'Unable to read from OS credential storage. Use an API key for this session only.',
+      )
     }
   }
 
@@ -394,7 +452,9 @@ export class NativeCredentialStore implements CredentialStore {
   private async saveSlot(provider: NativeCredentialSlot, input: string): Promise<void> {
     const key = validateApiKey(input)
     if (!this.supported) {
-      throw new Error('Secure credential persistence is not supported on this platform. Use an API key for this session only.')
+      throw new Error(
+        'Secure credential persistence is not supported on this platform. Use an API key for this session only.',
+      )
     }
     let request: CredentialCommand
     if (this.platform === 'darwin') {
@@ -407,33 +467,49 @@ export class NativeCredentialStore implements CredentialStore {
       const envelope = `${MACOS_SECRET_PREFIX}${Buffer.from(key, 'utf8').toString('base64')}`
       const line = `add-generic-password -U -s ${service} -a ${provider} -X ${Buffer.from(envelope).toString('hex')}\n`
       if (Buffer.byteLength(line) > MACOS_COMMAND_LINE_BYTES) {
-        throw new Error('API key exceeds the macOS Keychain input limit. Use it for this session only.')
+        throw new Error(
+          'API key exceeds the macOS Keychain input limit. Use it for this session only.',
+        )
       }
-      request = { command: '/usr/bin/security', args: ['-i', '-q'], stdin: line, captureStdout: false }
+      request = {
+        command: '/usr/bin/security',
+        args: ['-i', '-q'],
+        stdin: line,
+        captureStdout: false,
+      }
     } else if (this.platform === 'win32') {
       // Generic Credential Manager blobs are application-defined UTF-8, limited to 5 * 512 bytes.
       if (Buffer.byteLength(key) > MAX_WINDOWS_CREDENTIAL_BYTES) {
-        throw new Error('API key exceeds the Windows Credential Manager input limit. Use it for this session only.')
+        throw new Error(
+          'API key exceeds the Windows Credential Manager input limit. Use it for this session only.',
+        )
       }
       request = windowsCredentialCommand('save', provider, key)
     } else {
       // libsecret's piped store reads through EOF (no trailing newline), with an 8192-byte buffer.
       // https://github.com/GNOME/libsecret/blob/main/tool/secret-tool.c
       if (Buffer.byteLength(key) > LINUX_SECRET_INPUT_BYTES) {
-        throw new Error('API key exceeds the Linux Secret Service input limit. Use it for this session only.')
+        throw new Error(
+          'API key exceeds the Linux Secret Service input limit. Use it for this session only.',
+        )
       }
-      request = { command: 'secret-tool',
+      request = {
+        command: 'secret-tool',
         args: ['store', '--label=Vivi CLI API key', 'application', service, 'provider', provider],
-        stdin: key, captureStdout: false }
+        stdin: key,
+        captureStdout: false,
+      }
     }
     try {
       const result = await this.run(request)
       if (result.exitCode !== 0 || result.stderrPresent) throw new Error('Credential save failed')
       // A zero exit code is insufficient proof of persistence (especially for command-reader helpers).
       // Read-back stays in memory and is never returned, printed, or included in an error.
-      if (await this.loadSlot(provider) !== key) throw new Error('Credential verification failed')
+      if ((await this.loadSlot(provider)) !== key) throw new Error('Credential verification failed')
     } catch {
-      throw new Error('Unable to save to OS credential storage. Use the API key for this session only.')
+      throw new Error(
+        'Unable to save to OS credential storage. Use the API key for this session only.',
+      )
     }
   }
 
@@ -446,15 +522,23 @@ export class NativeCredentialStore implements CredentialStore {
       load: async () => {
         const value = await this.loadSlot(slot)
         if (value === undefined) return undefined
-        if (!/^[A-Za-z0-9+/]{43}=$/.test(value) || Buffer.from(value, 'base64').length !== 32 ||
-          Buffer.from(value, 'base64').toString('base64') !== value) throw new Error('MCP saved sign-in storage is unavailable')
+        if (
+          !/^[A-Za-z0-9+/]{43}=$/.test(value) ||
+          Buffer.from(value, 'base64').length !== 32 ||
+          Buffer.from(value, 'base64').toString('base64') !== value
+        )
+          throw new Error('MCP saved sign-in storage is unavailable')
         return value
       },
       save: async value => {
-        if (!/^[A-Za-z0-9+/]{43}=$/.test(value) || Buffer.from(value, 'base64').length !== 32 ||
-          Buffer.from(value, 'base64').toString('base64') !== value) throw new Error('Invalid MCP wrapping key')
+        if (
+          !/^[A-Za-z0-9+/]{43}=$/.test(value) ||
+          Buffer.from(value, 'base64').length !== 32 ||
+          Buffer.from(value, 'base64').toString('base64') !== value
+        )
+          throw new Error('Invalid MCP wrapping key')
         await this.saveSlot(slot, value)
-      }
+      },
     }
   }
 }
@@ -464,12 +548,21 @@ export interface McpWrappingKeyStore {
   load(): Promise<string | undefined>
   save(value: string): Promise<void>
 }
-export function createMcpWrappingKeyStore(scope: string, options: NativeCredentialStoreOptions = {}): McpWrappingKeyStore {
+export function createMcpWrappingKeyStore(
+  scope: string,
+  options: NativeCredentialStoreOptions = {},
+): McpWrappingKeyStore {
   return new NativeCredentialStore(options).mcpWrappingKey(scope)
 }
 
 function checkProvider(provider: CredentialProviderName): void {
-  if (provider !== 'openai' && provider !== 'openrouter' && provider !== 'deepseek' && provider !== 'deepseek-web') throw new Error('Unsupported credential provider')
+  if (
+    provider !== 'openai' &&
+    provider !== 'openrouter' &&
+    provider !== 'deepseek' &&
+    provider !== 'deepseek-web'
+  )
+    throw new Error('Unsupported credential provider')
 }
 
 function decodeMacKey(stdout: string): string {
@@ -478,7 +571,8 @@ function decodeMacKey(stdout: string): string {
   if (!envelope.startsWith(MACOS_SECRET_PREFIX)) throw new Error('Invalid credential encoding')
   const encoded = envelope.slice(MACOS_SECRET_PREFIX.length)
   const bytes = Buffer.from(encoded, 'base64')
-  if (!encoded || bytes.toString('base64') !== encoded) throw new Error('Invalid credential encoding')
+  if (!encoded || bytes.toString('base64') !== encoded)
+    throw new Error('Invalid credential encoding')
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
 }
 

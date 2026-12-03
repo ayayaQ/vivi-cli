@@ -27,6 +27,8 @@ Use Node.js 26.4+ and npm 11.17.0+. CI pins npm 11.17.0 and Bun 1.4.2. Install t
 | Task | Command |
 | --- | --- |
 | Compile and emit declarations | `npm run build` |
+| Format TypeScript under `src/` | `npm run format` |
+| Check source formatting | `npm run format:check` |
 | Run a focused Node test after building | `node --test test/instructions.test.mjs` (substitute the relevant test file) |
 | Run a focused Bun test after building | `bun test test/tui.test.ts` (substitute the relevant test file) |
 | Run the Node suite | `npm test` |

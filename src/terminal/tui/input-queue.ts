@@ -19,12 +19,22 @@ export class InputQueue {
   #draining = false
   #drainScheduled = false
 
-  get pending(): boolean { return this.#active !== undefined || this.#jobs.length > 0 }
+  get pending(): boolean {
+    return this.#active !== undefined || this.#jobs.length > 0
+  }
 
-  enqueue<T>(signal: AbortSignal, cancelled: () => T, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  enqueue<T>(
+    signal: AbortSignal,
+    cancelled: () => T,
+    run: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (this.#closed || signal.aborted) {
-        try { resolve(cancelled()) } catch (error) { reject(error) }
+        try {
+          resolve(cancelled())
+        } catch (error) {
+          reject(error)
+        }
         return
       }
 
@@ -37,8 +47,9 @@ export class InputQueue {
         signal.removeEventListener('abort', onAbort)
         const index = this.#jobs.indexOf(job)
         if (index >= 0) this.#jobs.splice(index, 1)
-        try { complete() }
-        finally {
+        try {
+          complete()
+        } finally {
           // A stale completion may only release its own slot.
           const wasActive = this.#active === job
           if (wasActive) this.#active = undefined
@@ -54,13 +65,20 @@ export class InputQueue {
               value => settle(() => resolve(value)),
               error => settle(() => reject(error)),
             )
-          } catch (error) { settle(() => reject(error)) }
+          } catch (error) {
+            settle(() => reject(error))
+          }
         },
-        cancel: reason => settle(() => {
-          // Keep the slot occupied until synchronous abort cleanup has finished.
-          controller.abort(reason)
-          try { resolve(cancelled()) } catch (error) { reject(error) }
-        }, true),
+        cancel: reason =>
+          settle(() => {
+            // Keep the slot occupied until synchronous abort cleanup has finished.
+            controller.abort(reason)
+            try {
+              resolve(cancelled())
+            } catch (error) {
+              reject(error)
+            }
+          }, true),
       }
       signal.addEventListener('abort', onAbort, { once: true })
       this.#jobs.push(job)
@@ -85,18 +103,28 @@ export class InputQueue {
     if (this.#draining || this.#drainScheduled) return
     this.#draining = true
     try {
-      while (!this.#closed && !this.#blocked && !this.#drainScheduled && this.#active === undefined) {
+      while (
+        !this.#closed &&
+        !this.#blocked &&
+        !this.#drainScheduled &&
+        this.#active === undefined
+      ) {
         const job = this.#jobs.shift()
         if (!job) break
         this.#active = job
         job.run()
       }
-    } finally { this.#draining = false }
+    } finally {
+      this.#draining = false
+    }
   }
 
   #scheduleDrain(): void {
     if (this.#drainScheduled) return
     this.#drainScheduled = true
-    queueMicrotask(() => { this.#drainScheduled = false; this.#drain() })
+    queueMicrotask(() => {
+      this.#drainScheduled = false
+      this.#drain()
+    })
   }
 }

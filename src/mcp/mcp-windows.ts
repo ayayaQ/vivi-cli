@@ -35,7 +35,11 @@ export interface WindowsMcpProcess {
 
 /** Injection is for deterministic tests; callers should use the default runtime. */
 export interface WindowsMcpRuntime {
-  readonly spawn?: (executable: string, args: readonly string[], options: SpawnOptions) => ChildProcess
+  readonly spawn?: (
+    executable: string,
+    args: readonly string[],
+    options: SpawnOptions,
+  ) => ChildProcess
   readonly hostEnv?: Readonly<NodeJS.ProcessEnv>
   readonly cleanupTimeoutMs?: number
 }
@@ -371,7 +375,9 @@ const helperEnvNames = ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'] as cons
 function helperEnvironment(host: Readonly<NodeJS.ProcessEnv>): Record<string, string> {
   const result: Record<string, string> = {}
   for (const wanted of helperEnvNames) {
-    const entry = Object.entries(host).find(([key, value]) => key.toLowerCase() === wanted.toLowerCase() && value !== undefined)
+    const entry = Object.entries(host).find(
+      ([key, value]) => key.toLowerCase() === wanted.toLowerCase() && value !== undefined,
+    )
     if (entry?.[1] !== undefined) result[wanted] = entry[1]
   }
   return result
@@ -384,23 +390,48 @@ function fullyQualified(value: string): boolean {
 }
 
 function validateInput(input: WindowsMcpInput): void {
-  if (!fullyQualified(input.executable) || !fullyQualified(input.cwd)) throw new Error('Windows MCP executable and cwd must be absolute')
-  if (/^(?:cmd\.exe|command\.com)$/i.test(win32.basename(input.executable))) throw new Error('cmd.exe/command.com custom command-string parsing is unsupported')
-  if (input.executable.includes('\0') || input.cwd.includes('\0') || input.args.some(value => typeof value !== 'string' || value.includes('\0'))) throw new Error('Windows MCP paths and arguments cannot contain NUL')
+  if (!fullyQualified(input.executable) || !fullyQualified(input.cwd))
+    throw new Error('Windows MCP executable and cwd must be absolute')
+  if (/^(?:cmd\.exe|command\.com)$/i.test(win32.basename(input.executable)))
+    throw new Error('cmd.exe/command.com custom command-string parsing is unsupported')
+  if (
+    input.executable.includes('\0') ||
+    input.cwd.includes('\0') ||
+    input.args.some(value => typeof value !== 'string' || value.includes('\0'))
+  )
+    throw new Error('Windows MCP paths and arguments cannot contain NUL')
   const names = new Set<string>()
   for (const [key, value] of Object.entries(input.env)) {
-    if (!key || key.includes('=') || key.includes('\0') || typeof value !== 'string' || value.includes('\0')) throw new Error('Invalid Windows environment entry')
-    if (names.has(key.toLowerCase())) throw new Error('Windows environment names must be unique ignoring case')
+    if (
+      !key ||
+      key.includes('=') ||
+      key.includes('\0') ||
+      typeof value !== 'string' ||
+      value.includes('\0')
+    )
+      throw new Error('Invalid Windows environment entry')
+    if (names.has(key.toLowerCase()))
+      throw new Error('Windows environment names must be unique ignoring case')
     names.add(key.toLowerCase())
   }
 }
 
 /** Windows 10+/Server 2016+ with built-in Windows PowerShell FullLanguage. */
-export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsMcpRuntime = {}): Promise<WindowsMcpProcess> {
+export async function launchWindowsMcp(
+  input: WindowsMcpInput,
+  runtime: WindowsMcpRuntime = {},
+): Promise<WindowsMcpProcess> {
   validateInput(input)
   const env = helperEnvironment(runtime.hostEnv ?? input.env)
-  if (!env.SystemRoot || !fullyQualified(env.SystemRoot)) throw new Error('Windows SystemRoot is unavailable')
-  const executable = win32.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  if (!env.SystemRoot || !fullyQualified(env.SystemRoot))
+    throw new Error('Windows SystemRoot is unavailable')
+  const executable = win32.join(
+    env.SystemRoot,
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  )
   // Helper setup only. The approved MCP target environment remains request data.
   env.PSModulePath = win32.join(win32.dirname(executable), 'Modules')
   const stdout = new PassThrough({ highWaterMark: 16_384 })
@@ -409,18 +440,31 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
   let rejectReady!: (error: Error) => void
   let readySettled = false
   let startupAcknowledged = false
-  const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject })
+  const ready = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve
+    rejectReady = reject
+  })
   // Low-level callers may only await completion; retain the startup rejection too.
   void ready.catch(() => undefined)
   const startupFailed = (message: string): void => {
     if (readySettled) return
-    readySettled = true; rejectReady(new Error(message))
+    readySettled = true
+    rejectReady(new Error(message))
   }
   let resolveCompleted!: (value: WindowsMcpResult) => void
-  const completed = new Promise<WindowsMcpResult>(resolve => { resolveCompleted = resolve })
-  const child = (runtime.spawn ?? nodeSpawn)(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedWrapper], {
-    shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'],
+  const completed = new Promise<WindowsMcpResult>(resolve => {
+    resolveCompleted = resolve
   })
+  const child = (runtime.spawn ?? nodeSpawn)(
+    executable,
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedWrapper],
+    {
+      shell: false,
+      windowsHide: true,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  )
   let result: WindowsMcpResult | undefined
   let pending = ''
   let wrapperDiagnostics = ''
@@ -434,18 +478,31 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
   const pendingInputs = new Set<(failed: boolean) => void>()
   const closeControl = (): void => {
     if (settled) return
-    try { if (!child.stdin?.writableEnded) child.stdin?.end() }
-    catch {
+    try {
+      if (!child.stdin?.writableEnded) child.stdin?.end()
+    } catch {
       result = { exitCode: null, error: 'Windows MCP control pipe failed' }
-      invalidProtocol = true; pending = ''; blocked = undefined
-      stdout.resume(); stderr.resume(); child.stdout?.resume()
+      invalidProtocol = true
+      pending = ''
+      blocked = undefined
+      stdout.resume()
+      stderr.resume()
+      child.stdout?.resume()
       // Even if end() throws, destroying the pipe signals EOF. The fallback
       // timer below remains responsible for a helper that cannot acknowledge it.
-      try { child.stdin?.destroy() } catch { /* bounded helper termination below */ }
+      try {
+        child.stdin?.destroy()
+      } catch {
+        /* bounded helper termination below */
+      }
     }
     if (settled || stopTimer !== undefined) return
     stopTimer = setTimeout(() => {
-      if (terminalReceived && result?.error === undefined) result = { exitCode: null, error: 'Windows MCP helper did not close after its terminal result' }
+      if (terminalReceived && result?.error === undefined)
+        result = {
+          exitCode: null,
+          error: 'Windows MCP helper did not close after its terminal result',
+        }
       child.kill('SIGKILL')
     }, runtime.cleanupTimeoutMs ?? 10_000)
     stopTimer.unref()
@@ -454,7 +511,8 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
     if (settled || stopping) return
     stopping = true
     startupFailed('Windows MCP startup was cancelled')
-    stdout.resume(); stderr.resume()
+    stdout.resume()
+    stderr.resume()
     closeControl()
   }
   const failProtocol = (message: string): void => {
@@ -473,19 +531,44 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
       const record = value as Record<string, unknown>
       if (terminalReceived) throw new Error('frame after terminal result')
       if (record.type === 'started') {
-        if (startupAcknowledged || Object.keys(record).length !== 1) throw new Error('startup frame')
+        if (startupAcknowledged || Object.keys(record).length !== 1)
+          throw new Error('startup frame')
         startupAcknowledged = true
-        if (!readySettled) { readySettled = true; resolveReady() }
+        if (!readySettled) {
+          readySettled = true
+          resolveReady()
+        }
       } else if (record.type === 'stdout' || record.type === 'stderr' || record.type === 'error') {
-        if (typeof record.data !== 'string' || record.data.length > protocolLineLimit || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(record.data)) throw new Error('data')
+        if (
+          typeof record.data !== 'string' ||
+          record.data.length > protocolLineLimit ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(record.data)
+        )
+          throw new Error('data')
         const bytes = Buffer.from(record.data, 'base64')
         if (record.type === 'stdout' || record.type === 'stderr') {
           const output = record.type === 'stdout' ? stdout : stderr
-          if (!output.write(bytes)) { blocked = output; child.stdout?.pause() }
-        } else { result = { exitCode: null, error: bytes.toString('utf8') }; terminalReceived = true; startupFailed('Windows MCP target could not start'); closeControl() }
+          if (!output.write(bytes)) {
+            blocked = output
+            child.stdout?.pause()
+          }
+        } else {
+          result = { exitCode: null, error: bytes.toString('utf8') }
+          terminalReceived = true
+          startupFailed('Windows MCP target could not start')
+          closeControl()
+        }
       } else if (record.type === 'exit') {
-        const validCode = Number.isInteger(record.exitCode) && (record.exitCode as number) >= 0 && (record.exitCode as number) <= 0xffffffff
-        if (typeof record.stopped !== 'boolean' || (!validCode && !(record.exitCode === null && record.stopped)) || result !== undefined) throw new Error('exit')
+        const validCode =
+          Number.isInteger(record.exitCode) &&
+          (record.exitCode as number) >= 0 &&
+          (record.exitCode as number) <= 0xffffffff
+        if (
+          typeof record.stopped !== 'boolean' ||
+          (!validCode && !(record.exitCode === null && record.stopped)) ||
+          result !== undefined
+        )
+          throw new Error('exit')
         const exitCode = record.exitCode as number | null
         result = record.stopped || stopping ? { exitCode, signal: 'SIGTERM' } : { exitCode }
         terminalReceived = true
@@ -493,38 +576,58 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
         // Final metadata acknowledges an empty Job Object. Close the control pipe so the helper’s reader can finish.
         closeControl()
       } else throw new Error('type')
-    } catch { failProtocol('Invalid Windows MCP helper protocol') }
+    } catch {
+      failProtocol('Invalid Windows MCP helper protocol')
+    }
   }
   const finish = (): void => {
     if (!closed || settled || blocked) return
     settled = true
     startupFailed('Windows MCP helper closed before startup acknowledgment')
     if (stopTimer !== undefined) clearTimeout(stopTimer)
-    stdout.end(); stderr.end()
-    if (pending.length !== 0) result = { exitCode: null, error: 'Incomplete Windows MCP helper protocol' }
+    stdout.end()
+    stderr.end()
+    if (pending.length !== 0)
+      result = { exitCode: null, error: 'Incomplete Windows MCP helper protocol' }
     for (const done of pendingInputs) done(true)
-    resolveCompleted(result ?? { exitCode: null, error: 'Windows MCP helper closed without verified tree cleanup' + (wrapperDiagnostics ? ': ' + wrapperDiagnostics : '') })
+    resolveCompleted(
+      result ?? {
+        exitCode: null,
+        error:
+          'Windows MCP helper closed without verified tree cleanup' +
+          (wrapperDiagnostics ? ': ' + wrapperDiagnostics : ''),
+      },
+    )
   }
   const processProtocol = (): void => {
-    if (invalidProtocol) { finish(); return }
+    if (invalidProtocol) {
+      finish()
+      return
+    }
     let newline: number
     while (!blocked && (newline = pending.indexOf('\n')) !== -1) {
-      if (newline > protocolLineLimit) { failProtocol('Windows MCP helper frame exceeded its limit'); break }
+      if (newline > protocolLineLimit) {
+        failProtocol('Windows MCP helper frame exceeded its limit')
+        break
+      }
       const line = pending.slice(0, newline).replace(/\r$/, '')
       pending = pending.slice(newline + 1)
       frame(line)
       if (invalidProtocol) break
     }
-    if (blocked && pending.length > 131_072) failProtocol('Windows MCP helper output queue exceeded its limit')
-    else if (!blocked && pending.length > protocolLineLimit) failProtocol('Windows MCP helper frame exceeded its limit')
+    if (blocked && pending.length > 131_072)
+      failProtocol('Windows MCP helper output queue exceeded its limit')
+    else if (!blocked && pending.length > protocolLineLimit)
+      failProtocol('Windows MCP helper frame exceeded its limit')
     finish()
   }
-  for (const stream of [stdout, stderr]) stream.on('drain', () => {
-    if (blocked !== stream) return
-    blocked = undefined
-    processProtocol()
-    if (!blocked) child.stdout?.resume()
-  })
+  for (const stream of [stdout, stderr])
+    stream.on('drain', () => {
+      if (blocked !== stream) return
+      blocked = undefined
+      processProtocol()
+      if (!blocked) child.stdout?.resume()
+    })
   child.stdout?.setEncoding('utf8')
   child.stdout?.on('data', (chunk: string) => {
     if (settled || invalidProtocol) return
@@ -540,16 +643,40 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
     if (!settled && !terminalReceived) failProtocol('Windows MCP input failed')
   }
   child.stdin?.on('error', inputFailed)
-  child.on('error', (error: Error) => { result = { exitCode: null, error: error.message }; startupFailed('Windows MCP helper could not start') })
-  child.on('close', () => { closed = true; finish() })
+  child.on('error', (error: Error) => {
+    result = { exitCode: null, error: error.message }
+    startupFailed('Windows MCP helper could not start')
+  })
+  child.on('close', () => {
+    closed = true
+    finish()
+  })
   // No credentials or server metadata appear in helper argv/env.
   try {
     if (!child.stdin) inputFailed()
-    else child.stdin.write(JSON.stringify(input) + '\n', 'utf8', error => { if (error) inputFailed() })
-  } catch { inputFailed() }
-  return { stdout, stderr, ready, completed,
+    else
+      child.stdin.write(JSON.stringify(input) + '\n', 'utf8', error => {
+        if (error) inputFailed()
+      })
+  } catch {
+    inputFailed()
+  }
+  return {
+    stdout,
+    stderr,
+    ready,
+    completed,
     async write(bytes) {
-      if (bytes.length > 65_536 || settled || stopping || terminalReceived || !child.stdin || child.stdin.destroyed || child.stdin.writableEnded) throw new Error('MCP input is unavailable or exceeds its limit')
+      if (
+        bytes.length > 65_536 ||
+        settled ||
+        stopping ||
+        terminalReceived ||
+        !child.stdin ||
+        child.stdin.destroyed ||
+        child.stdin.writableEnded
+      )
+        throw new Error('MCP input is unavailable or exceeds its limit')
       await new Promise<void>((resolve, reject) => {
         let finished = false
         const done = (failed: boolean): void => {
@@ -562,10 +689,20 @@ export async function launchWindowsMcp(input: WindowsMcpInput, runtime: WindowsM
         // Stream callbacks normally run on close, but completion is also an
         // explicit bound for interrupted writes and unusual stream runtimes.
         pendingInputs.add(done)
-        try { child.stdin!.write(bytes.toString('base64') + '\n', error => { if (error) inputFailed(); done(Boolean(error)) }) }
-        catch { inputFailed(); done(true) }
+        try {
+          child.stdin!.write(bytes.toString('base64') + '\n', error => {
+            if (error) inputFailed()
+            done(Boolean(error))
+          })
+        } catch {
+          inputFailed()
+          done(true)
+        }
       })
     },
-    async stop() { requestStop(); await completed }
+    async stop() {
+      requestStop()
+      await completed
+    },
   }
 }

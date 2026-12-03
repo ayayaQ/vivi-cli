@@ -5,11 +5,14 @@ import { lstat, mkdir, open, rename, unlink } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
-import {
-  createMemoryService, decodeMemories, encodeMemories
-} from '@ayayaq/vivi/extensions/memory'
+import { createMemoryService, decodeMemories, encodeMemories } from '@ayayaq/vivi/extensions/memory'
 import type {
-  MemoriesData, MemoryActor, MemoryListResult, MemoryMutation, MemoryPersistence, MemoryService
+  MemoriesData,
+  MemoryActor,
+  MemoryListResult,
+  MemoryMutation,
+  MemoryPersistence,
+  MemoryService,
 } from '@ayayaq/vivi/extensions/memory'
 
 // Independent of semantic character limits: escaped JSON and compatible legacy extras need room.
@@ -23,20 +26,40 @@ const LOCK = `${PRIMARY}.lock`
 export interface CliMemoryStore {
   list(signal?: AbortSignal): Promise<MemoryListResult>
   prepareCreate(content: string, actor: MemoryActor, signal?: AbortSignal): Promise<MemoryMutation>
-  prepareUpdate(id: string, revision: string, content: string, actor: MemoryActor, signal?: AbortSignal): Promise<MemoryMutation>
+  prepareUpdate(
+    id: string,
+    revision: string,
+    content: string,
+    actor: MemoryActor,
+    signal?: AbortSignal,
+  ): Promise<MemoryMutation>
   prepareDelete(id: string, revision: string, signal?: AbortSignal): Promise<MemoryMutation>
   /** Enforce a supplied guard inside queue/lease admission and immediately before resource replacement. */
-  commit(mutation: MemoryMutation, options?: { readonly signal?: AbortSignal; readonly assertCurrent?: () => void }): Promise<MemoryCommitResult>
+  commit(
+    mutation: MemoryMutation,
+    options?: { readonly signal?: AbortSignal; readonly assertCurrent?: () => void },
+  ): Promise<MemoryCommitResult>
   addSecrets(secrets: readonly string[]): void
   drain(options?: { readonly close?: boolean }): Promise<void>
 }
 
 /** A credential registered after commit can require withholding the result, never rollback. */
-export interface MemoryCommitResult extends MemoryListResult { readonly contentWithheld?: true }
+export interface MemoryCommitResult extends MemoryListResult {
+  readonly contentWithheld?: true
+}
 
-interface Directory { entry: Stats; handle: FileHandle | undefined }
-interface StoredFile { entry: Stats; bytes: Buffer }
-interface Loaded { data: MemoriesData; primary: StoredFile | undefined }
+interface Directory {
+  entry: Stats
+  handle: FileHandle | undefined
+}
+interface StoredFile {
+  entry: Stats
+  bytes: Buffer
+}
+interface Loaded {
+  data: MemoriesData
+  primary: StoredFile | undefined
+}
 
 function missing(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT'
@@ -45,13 +68,20 @@ function exists(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'EEXIST'
 }
 function ownedPrivate(info: Stats): boolean {
-  return process.platform === 'win32' || ((info.mode & 0o077) === 0 && info.uid === process.getuid?.())
+  return (
+    process.platform === 'win32' || ((info.mode & 0o077) === 0 && info.uid === process.getuid?.())
+  )
 }
 function sameFile(left: Stats, right: Stats): boolean {
   return left.dev === right.dev && left.ino === right.ino
 }
 function unchangedFile(left: Stats, right: Stats): boolean {
-  return sameFile(left, right) && left.size === right.size && left.mtimeMs === right.mtimeMs && left.ctimeMs === right.ctimeMs
+  return (
+    sameFile(left, right) &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs &&
+    left.ctimeMs === right.ctimeMs
+  )
 }
 function privateFile(info: Stats, maximum = MAX_MEMORY_STORE_BYTES): boolean {
   return info.isFile() && !info.isSymbolicLink() && ownedPrivate(info) && info.size <= maximum
@@ -67,27 +97,41 @@ function plainJson(value: unknown): void {
   while (pending.length) {
     const item = pending.pop()!
     const current = item.value
-    if (item.leave) { active.delete(current as object); continue }
+    if (item.leave) {
+      active.delete(current as object)
+      continue
+    }
     remaining -= typeof current === 'string' ? current.length + 1 : 1
     if (remaining < 0) throw new Error('Memory JSON exceeds the host size limit')
     if (current === null || typeof current === 'string' || typeof current === 'boolean') continue
     if (typeof current === 'number' && Number.isFinite(current)) continue
-    if (typeof current !== 'object' || !current || active.has(current) ||
-      (!Array.isArray(current) && Object.getPrototypeOf(current) !== Object.prototype && Object.getPrototypeOf(current) !== null) ||
-      Object.getOwnPropertySymbols(current).length !== 0) throw new Error('Memory must contain plain JSON data')
+    if (
+      typeof current !== 'object' ||
+      !current ||
+      active.has(current) ||
+      (!Array.isArray(current) &&
+        Object.getPrototypeOf(current) !== Object.prototype &&
+        Object.getPrototypeOf(current) !== null) ||
+      Object.getOwnPropertySymbols(current).length !== 0
+    )
+      throw new Error('Memory must contain plain JSON data')
     active.add(current)
     pending.push({ value: current, leave: true })
     const descriptors = Object.getOwnPropertyDescriptors(current)
     if (Array.isArray(current)) {
       if (current.length > remaining) throw new Error('Memory JSON exceeds the host size limit')
       for (let index = 0; index < current.length; index++) {
-        if (!Object.hasOwn(descriptors, String(index))) throw new Error('Memory must contain plain JSON data')
+        if (!Object.hasOwn(descriptors, String(index)))
+          throw new Error('Memory must contain plain JSON data')
       }
     }
     for (const [key, descriptor] of Object.entries(descriptors)) {
       if (Array.isArray(current) && key === 'length') continue
-      if (!descriptor.enumerable || !('value' in descriptor) ||
-        (Array.isArray(current) && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= current.length))) {
+      if (
+        !descriptor.enumerable ||
+        !('value' in descriptor) ||
+        (Array.isArray(current) && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= current.length))
+      ) {
         throw new Error('Memory must contain plain JSON data')
       }
       if (!Array.isArray(current)) remaining -= key.length
@@ -109,7 +153,11 @@ export class FileMemoryStore implements CliMemoryStore {
   private closed = false
   private pendingDurability: Stats | undefined
 
-  constructor(directory: string, secrets: readonly string[] = [], notice?: (message: string) => void) {
+  constructor(
+    directory: string,
+    secrets: readonly string[] = [],
+    notice?: (message: string) => void,
+  ) {
     this.directory = resolve(directory)
     this.notice = notice
     this.addSecrets(secrets)
@@ -120,7 +168,11 @@ export class FileMemoryStore implements CliMemoryStore {
   }
 
   private report(message: string): void {
-    try { this.notice?.(message) } catch { /* A listener cannot roll back a committed write. */ }
+    try {
+      this.notice?.(message)
+    } catch {
+      /* A listener cannot roll back a committed write. */
+    }
   }
 
   private assertNoSecrets(value: unknown): void {
@@ -129,12 +181,17 @@ export class FileMemoryStore implements CliMemoryStore {
       const item = pending.pop()
       if (typeof item === 'string') {
         for (const secret of this.secrets) {
-          if (item.includes(secret)) throw new Error('Memory must not contain known credentials; no content was exposed or changed')
+          if (item.includes(secret))
+            throw new Error(
+              'Memory must not contain known credentials; no content was exposed or changed',
+            )
         }
       } else if (Array.isArray(item)) {
         for (const child of item) pending.push(child)
       } else if (item && typeof item === 'object') {
-        for (const [key, child] of Object.entries(item)) { pending.push(key, child) }
+        for (const [key, child] of Object.entries(item)) {
+          pending.push(key, child)
+        }
       }
     }
   }
@@ -155,10 +212,16 @@ export class FileMemoryStore implements CliMemoryStore {
     this.assertNoSecrets(raw)
     // Recovery evidence may be malformed JSON. Decode JSON escape fragments conservatively
     // so an escaped known credential is not copied to a new evidence file either.
-    const unescaped = raw.replace(/\\(?:u([\da-fA-F]{4})|(["\\/bfnrt]))/g, (_match, unicode: string | undefined, escape: string | undefined) => {
-      if (unicode) return String.fromCharCode(Number.parseInt(unicode, 16))
-      return ({ b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' } as Record<string, string>)[escape!] ?? escape!
-    })
+    const unescaped = raw.replace(
+      /\\(?:u([\da-fA-F]{4})|(["\\/bfnrt]))/g,
+      (_match, unicode: string | undefined, escape: string | undefined) => {
+        if (unicode) return String.fromCharCode(Number.parseInt(unicode, 16))
+        return (
+          ({ b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' } as Record<string, string>)[escape!] ??
+          escape!
+        )
+      },
+    )
     this.assertNoSecrets(unescaped)
   }
 
@@ -166,7 +229,9 @@ export class FileMemoryStore implements CliMemoryStore {
     await mkdir(this.directory, { recursive: true, mode: 0o700 })
     const entry = await lstat(this.directory)
     if (!entry.isDirectory() || entry.isSymbolicLink() || !ownedPrivate(entry)) {
-      throw new Error('Memory directory must be a real, owned private directory with permissions 0700')
+      throw new Error(
+        'Memory directory must be a real, owned private directory with permissions 0700',
+      )
     }
     // Windows does not portably support opening directories through Node's file API.
     // Keep identity/path checks there; POSIX additionally holds an O_DIRECTORY descriptor.
@@ -175,7 +240,10 @@ export class FileMemoryStore implements CliMemoryStore {
       await this.checkDirectory(directory)
       return directory
     }
-    const handle = await open(this.directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+    const handle = await open(
+      this.directory,
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+    )
     try {
       const info = await handle.stat()
       if (!info.isDirectory() || !ownedPrivate(info) || !sameFile(entry, info)) {
@@ -184,12 +252,20 @@ export class FileMemoryStore implements CliMemoryStore {
       const directory = { entry, handle }
       await this.checkDirectory(directory)
       return directory
-    } catch (error) { await handle.close().catch(() => undefined); throw error }
+    } catch (error) {
+      await handle.close().catch(() => undefined)
+      throw error
+    }
   }
 
   private async checkDirectory(directory: Directory): Promise<void> {
     const current = await lstat(this.directory)
-    if (!current.isDirectory() || current.isSymbolicLink() || !ownedPrivate(current) || !sameFile(current, directory.entry)) {
+    if (
+      !current.isDirectory() ||
+      current.isSymbolicLink() ||
+      !ownedPrivate(current) ||
+      !sameFile(current, directory.entry)
+    ) {
       throw new Error('Memory directory changed during the operation; files were not replaced')
     }
   }
@@ -198,13 +274,22 @@ export class FileMemoryStore implements CliMemoryStore {
     await this.checkDirectory(directory)
     const path = join(this.directory, name)
     let entry: Stats
-    try { entry = await lstat(path) } catch (error) { if (missing(error)) return undefined; throw error }
-    if (!privateFile(entry)) throw new Error('Memory store is read-only: file must be a private regular file within the size limit')
+    try {
+      entry = await lstat(path)
+    } catch (error) {
+      if (missing(error)) return undefined
+      throw error
+    }
+    if (!privateFile(entry))
+      throw new Error(
+        'Memory store is read-only: file must be a private regular file within the size limit',
+      )
     // NONBLOCK prevents a regular-file-to-FIFO swap from hanging open.
     const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     try {
       const info = await file.stat()
-      if (!privateFile(info) || !unchangedFile(entry, info)) throw new Error('Memory store changed while opening; retry the operation')
+      if (!privateFile(info) || !unchangedFile(entry, info))
+        throw new Error('Memory store changed while opening; retry the operation')
       await this.checkDirectory(directory)
       const buffer = Buffer.alloc(MAX_MEMORY_STORE_BYTES + 1)
       let offset = 0
@@ -213,15 +298,23 @@ export class FileMemoryStore implements CliMemoryStore {
         if (bytesRead === 0) break
         offset += bytesRead
       }
-      if (offset > MAX_MEMORY_STORE_BYTES) throw new Error('Memory store is read-only: file exceeds the size limit')
+      if (offset > MAX_MEMORY_STORE_BYTES)
+        throw new Error('Memory store is read-only: file exceeds the size limit')
       const final = await file.stat()
       const pathEntry = await lstat(path)
       await this.checkDirectory(directory)
-      if (!privateFile(final) || !privateFile(pathEntry) || !unchangedFile(info, final) || !unchangedFile(final, pathEntry)) {
+      if (
+        !privateFile(final) ||
+        !privateFile(pathEntry) ||
+        !unchangedFile(info, final) ||
+        !unchangedFile(final, pathEntry)
+      ) {
         throw new Error('Memory store changed while reading; retry the operation')
       }
       return { entry: final, bytes: buffer.subarray(0, offset) }
-    } finally { await file.close() }
+    } finally {
+      await file.close()
+    }
   }
 
   private decode(file: StoredFile): MemoriesData {
@@ -229,47 +322,83 @@ export class FileMemoryStore implements CliMemoryStore {
     try {
       const raw = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes)
       data = decodeMemories(raw)
-    } catch { throw new Error('Memory store is read-only: invalid or unsupported memory data; original files were preserved') }
+    } catch {
+      throw new Error(
+        'Memory store is read-only: invalid or unsupported memory data; original files were preserved',
+      )
+    }
     this.assertNoSecrets(data)
     return data
   }
 
-  private async syncDirectory(directory: Directory, outcome = 'Memory file replacement completed'): Promise<void> {
+  private async syncDirectory(
+    directory: Directory,
+    outcome = 'Memory file replacement completed',
+  ): Promise<void> {
     if (process.platform === 'win32') return
     try {
       await this.checkDirectory(directory)
       await directory.handle!.sync()
-      if (!this.pendingDurability || sameFile(this.pendingDurability, directory.entry)) this.pendingDurability = undefined
+      if (!this.pendingDurability || sameFile(this.pendingDurability, directory.entry))
+        this.pendingDurability = undefined
     } catch {
       this.pendingDurability = directory.entry
-      this.report(`${outcome}, but directory durability could not be confirmed. The store will retry during the next operation or shutdown`)
+      this.report(
+        `${outcome}, but directory durability could not be confirmed. The store will retry during the next operation or shutdown`,
+      )
     }
   }
 
-  private async checkTarget(directory: Directory, name: string, expected: StoredFile | undefined): Promise<void> {
+  private async checkTarget(
+    directory: Directory,
+    name: string,
+    expected: StoredFile | undefined,
+  ): Promise<void> {
     await this.checkDirectory(directory)
     let current: Stats | undefined
-    try { current = await lstat(join(this.directory, name)) } catch (error) { if (!missing(error)) throw error }
-    if ((current && !privateFile(current)) || (!!current !== !!expected) ||
-      (current && expected && !unchangedFile(current, expected.entry))) {
+    try {
+      current = await lstat(join(this.directory, name))
+    } catch (error) {
+      if (!missing(error)) throw error
+    }
+    if (
+      (current && !privateFile(current)) ||
+      !!current !== !!expected ||
+      (current && expected && !unchangedFile(current, expected.entry))
+    ) {
       throw new Error('Memory target changed during the operation; files were not replaced')
     }
   }
 
   /** Resolve once rename commits; all cleanup/durability failures afterwards are notices. */
-  private async replace(directory: Directory, name: string, bytes: Buffer, expected: StoredFile | undefined,
-    checkSecrets?: () => void): Promise<StoredFile> {
-    if (bytes.length > MAX_MEMORY_STORE_BYTES) throw new Error('Memory exceeds the host file size limit')
+  private async replace(
+    directory: Directory,
+    name: string,
+    bytes: Buffer,
+    expected: StoredFile | undefined,
+    checkSecrets?: () => void,
+  ): Promise<StoredFile> {
+    if (bytes.length > MAX_MEMORY_STORE_BYTES)
+      throw new Error('Memory exceeds the host file size limit')
     await this.checkTarget(directory, name, expected)
     const temporary = join(this.directory, `.memories.${randomUUID()}.tmp`)
-    const file = await open(temporary,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600)
+    const file = await open(
+      temporary,
+      constants.O_WRONLY |
+        constants.O_CREAT |
+        constants.O_EXCL |
+        constants.O_NOFOLLOW |
+        constants.O_NONBLOCK,
+      0o600,
+    )
     let temporaryEntry: Stats | undefined
     let committed = false
-    const outcome = name === PRIMARY ? 'Memory changes committed' : 'Memory file replacement completed'
+    const outcome =
+      name === PRIMARY ? 'Memory changes committed' : 'Memory file replacement completed'
     try {
       temporaryEntry = await file.stat()
-      if (!privateFile(temporaryEntry)) throw new Error('Memory temporary file must be private and regular')
+      if (!privateFile(temporaryEntry))
+        throw new Error('Memory temporary file must be private and regular')
       await this.checkDirectory(directory)
       checkSecrets?.()
       await file.writeFile(bytes)
@@ -290,9 +419,12 @@ export class FileMemoryStore implements CliMemoryStore {
       try {
         await this.checkDirectory(directory)
         const current = await lstat(join(this.directory, name))
-        if (!privateFile(current) || !sameFile(current, savedEntry)) throw new Error('Memory target changed after commit')
+        if (!privateFile(current) || !sameFile(current, savedEntry))
+          throw new Error('Memory target changed after commit')
         entry = current
-      } catch { this.report(`${outcome}; the resulting file identity could not be confirmed`) }
+      } catch {
+        this.report(`${outcome}; the resulting file identity could not be confirmed`)
+      }
       return { entry, bytes }
     } finally {
       await file.close().catch(() => undefined)
@@ -302,7 +434,8 @@ export class FileMemoryStore implements CliMemoryStore {
         const current = await lstat(temporary)
         if (temporaryEntry && sameFile(current, temporaryEntry)) await unlink(temporary)
       } catch (error) {
-        if (!missing(error) && committed) this.report(`${outcome}; temporary-file cleanup could not be confirmed`)
+        if (!missing(error) && committed)
+          this.report(`${outcome}; temporary-file cleanup could not be confirmed`)
       }
     }
   }
@@ -312,7 +445,9 @@ export class FileMemoryStore implements CliMemoryStore {
     await this.checkTarget(directory, name, file)
     this.assertNoSecretBytes(file.bytes)
     const evidence = `memories.${name === PRIMARY ? 'primary' : 'backup'}.corrupt.${randomUUID()}.json`
-    await this.replace(directory, evidence, file.bytes, undefined, () => this.assertNoSecretBytes(file.bytes))
+    await this.replace(directory, evidence, file.bytes, undefined, () =>
+      this.assertNoSecretBytes(file.bytes),
+    )
     await this.checkTarget(directory, name, file)
     this.report('Damaged memory bytes were preserved in a private recovery file before repair')
   }
@@ -321,35 +456,49 @@ export class FileMemoryStore implements CliMemoryStore {
     signal?.throwIfAborted()
     const primary = await this.readFile(directory, PRIMARY)
     if (primary) {
-      try { return { data: this.decode(primary), primary } }
-      catch (error) {
+      try {
+        return { data: this.decode(primary), primary }
+      } catch (error) {
         // Known credentials are never offered as recovery data or copied to a new file.
         if (error instanceof Error && error.message.includes('known credentials')) throw error
       }
     }
     const backup = await this.readFile(directory, BACKUP)
     if (!primary && !backup) return { data: { version: 1, memories: [] }, primary: undefined }
-    if (!backup) throw new Error('Memory store is read-only: damaged primary has no valid backup; original files were preserved')
+    if (!backup)
+      throw new Error(
+        'Memory store is read-only: damaged primary has no valid backup; original files were preserved',
+      )
     const data = this.decode(backup)
     signal?.throwIfAborted()
     if (primary) await this.preserve(directory, primary, PRIMARY)
     signal?.throwIfAborted()
-    const recovered = await this.replace(directory, PRIMARY, backup.bytes, primary, () => this.assertNoSecrets(data))
+    const recovered = await this.replace(directory, PRIMARY, backup.bytes, primary, () =>
+      this.assertNoSecrets(data),
+    )
     this.report('Memories were recovered from the validated backup')
     return { data, primary: recovered }
   }
 
-  private async save(directory: Directory, data: MemoriesData, loaded: Loaded, signal?: AbortSignal, assertCurrent?: () => void): Promise<void> {
+  private async save(
+    directory: Directory,
+    data: MemoriesData,
+    loaded: Loaded,
+    signal?: AbortSignal,
+    assertCurrent?: () => void,
+  ): Promise<void> {
     assertCurrent?.()
     plainJson(data)
     this.assertNoSecrets(data)
     const bytes = Buffer.from(`${encodeMemories(data)}\n`, 'utf8')
-    if (bytes.length > MAX_MEMORY_STORE_BYTES) throw new Error('Memory exceeds the host file size limit')
+    if (bytes.length > MAX_MEMORY_STORE_BYTES)
+      throw new Error('Memory exceeds the host file size limit')
     signal?.throwIfAborted()
     const backup = await this.readFile(directory, BACKUP)
     if (backup) {
-      try { this.decode(backup) }
-      catch (error) {
+      try {
+        this.decode(backup)
+      } catch (error) {
         if (error instanceof Error && error.message.includes('known credentials')) throw error
         await this.preserve(directory, backup, BACKUP)
       }
@@ -358,13 +507,18 @@ export class FileMemoryStore implements CliMemoryStore {
     // Keep the last validated primary as backup. On first save, back up the empty state.
     const backupData = loaded.data
     this.assertNoSecrets(backupData)
-    const backupBytes = loaded.primary?.bytes ?? Buffer.from(`${encodeMemories(backupData)}\n`, 'utf8')
+    const backupBytes =
+      loaded.primary?.bytes ?? Buffer.from(`${encodeMemories(backupData)}\n`, 'utf8')
     await this.replace(directory, BACKUP, backupBytes, backup, () => {
-      signal?.throwIfAborted(); assertCurrent?.(); this.assertNoSecrets(backupData)
+      signal?.throwIfAborted()
+      assertCurrent?.()
+      this.assertNoSecrets(backupData)
     })
     signal?.throwIfAborted()
     await this.replace(directory, PRIMARY, bytes, loaded.primary, () => {
-      signal?.throwIfAborted(); assertCurrent?.(); this.assertNoSecrets(data)
+      signal?.throwIfAborted()
+      assertCurrent?.()
+      this.assertNoSecrets(data)
     })
   }
 
@@ -376,30 +530,51 @@ export class FileMemoryStore implements CliMemoryStore {
       signal?.throwIfAborted()
       await this.checkDirectory(directory)
       try {
-        file = await open(target,
-          constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600)
+        file = await open(
+          target,
+          constants.O_WRONLY |
+            constants.O_CREAT |
+            constants.O_EXCL |
+            constants.O_NOFOLLOW |
+            constants.O_NONBLOCK,
+          0o600,
+        )
         break
       } catch (error) {
         if (!exists(error)) throw error
         if (Date.now() >= deadline) {
-          throw new Error('Memories are locked by another CLI process. Retry later. After a crash, verify that process has stopped before removing memories.json.lock; locks are never stolen automatically')
+          throw new Error(
+            'Memories are locked by another CLI process. Retry later. After a crash, verify that process has stopped before removing memories.json.lock; locks are never stolen automatically',
+          )
         }
         await new Promise<void>((resolveWait, reject) => {
-          const done = (): void => { signal?.removeEventListener('abort', abort); resolveWait() }
+          const done = (): void => {
+            signal?.removeEventListener('abort', abort)
+            resolveWait()
+          }
           const timer = setTimeout(done, LOCK_RETRY_MS)
-          const abort = (): void => { clearTimeout(timer); signal?.removeEventListener('abort', abort); reject(signal?.reason) }
+          const abort = (): void => {
+            clearTimeout(timer)
+            signal?.removeEventListener('abort', abort)
+            reject(signal?.reason)
+          }
           signal?.addEventListener('abort', abort, { once: true })
           if (signal?.aborted) abort()
         })
       }
     }
     let entry: Stats
-    try { entry = await file.stat() }
-    catch (error) { await file.close().catch(() => undefined); throw error }
+    try {
+      entry = await file.stat()
+    } catch (error) {
+      await file.close().catch(() => undefined)
+      throw error
+    }
     const release = async (): Promise<void> => {
       await this.checkDirectory(directory)
       const current = await lstat(target)
-      if (!sameFile(entry, current) || !privateFile(current, 4096)) throw new Error('Memory lease changed; it was preserved')
+      if (!sameFile(entry, current) || !privateFile(current, 4096))
+        throw new Error('Memory lease changed; it was preserved')
       await unlink(target)
     }
     try {
@@ -417,54 +592,84 @@ export class FileMemoryStore implements CliMemoryStore {
     return release
   }
 
-  private admit<T>(signal: AbortSignal | undefined, action: (directory: Directory) => Promise<T>): Promise<T> {
-    if (this.closed) return Promise.reject(new Error('Memory store is closing; no new operations are accepted'))
-    const job = this.chain.then(async () => {
-      signal?.throwIfAborted()
-      const directory = await this.directoryHandle()
-      let release: (() => Promise<void>) | undefined
-      try {
-        release = await this.acquire(directory, signal)
+  private admit<T>(
+    signal: AbortSignal | undefined,
+    action: (directory: Directory) => Promise<T>,
+  ): Promise<T> {
+    if (this.closed)
+      return Promise.reject(new Error('Memory store is closing; no new operations are accepted'))
+    const job = this.chain
+      .then(async () => {
         signal?.throwIfAborted()
-        if (this.pendingDurability) {
-          if (!sameFile(this.pendingDurability, directory.entry)) throw new Error('Memory directory changed while durability was pending')
-          await this.syncDirectory(directory)
+        const directory = await this.directoryHandle()
+        let release: (() => Promise<void>) | undefined
+        try {
+          release = await this.acquire(directory, signal)
+          signal?.throwIfAborted()
+          if (this.pendingDurability) {
+            if (!sameFile(this.pendingDurability, directory.entry))
+              throw new Error('Memory directory changed while durability was pending')
+            await this.syncDirectory(directory)
+          }
+          return await action(directory)
+        } finally {
+          if (release) {
+            try {
+              await release()
+            } catch {
+              this.report(
+                'Memory lease cleanup failed; retry may require checking the owning process and its lock file',
+              )
+            }
+          }
+          await directory.handle?.close().catch(() => undefined)
         }
-        return await action(directory)
-      } finally {
-        if (release) {
-          try { await release() }
-          catch { this.report('Memory lease cleanup failed; retry may require checking the owning process and its lock file') }
-        }
-        await directory.handle?.close().catch(() => undefined)
-      }
-    }).catch((error: unknown) => { throw this.safeError(error) })
+      })
+      .catch((error: unknown) => {
+        throw this.safeError(error)
+      })
     this.jobs.add(job)
     this.chain = job.catch(() => undefined)
-    void job.then(() => this.jobs.delete(job), () => this.jobs.delete(job))
+    void job.then(
+      () => this.jobs.delete(job),
+      () => this.jobs.delete(job),
+    )
     return job
   }
 
-  private operation<T>(signal: AbortSignal | undefined, action: (service: MemoryService) => Promise<T>,
-    committedProjection?: (result: T) => T, assertCurrent?: () => void): Promise<T> {
+  private operation<T>(
+    signal: AbortSignal | undefined,
+    action: (service: MemoryService) => Promise<T>,
+    committedProjection?: (result: T) => T,
+    assertCurrent?: () => void,
+  ): Promise<T> {
     return this.admit(signal, async directory => {
       assertCurrent?.()
       let loaded: Loaded | undefined
       let committed = false
       const persistence: MemoryPersistence = {
-        load: async () => { loaded = await this.load(directory, signal); return loaded.data },
-        assertWritable: () => { signal?.throwIfAborted(); assertCurrent?.() },
+        load: async () => {
+          loaded = await this.load(directory, signal)
+          return loaded.data
+        },
+        assertWritable: () => {
+          signal?.throwIfAborted()
+          assertCurrent?.()
+        },
         save: async data => {
           if (!loaded) throw new Error('Memory store must be loaded before saving')
           await this.save(directory, data, loaded, signal, assertCurrent)
           committed = true
-        }
+        },
       }
       const result = await action(createMemoryService(persistence))
-      try { this.assertNoSecrets(result) }
-      catch (error) {
+      try {
+        this.assertNoSecrets(result)
+      } catch (error) {
         if (!committed || !committedProjection) throw error
-        this.report('Memory changes committed before a newly registered credential was detected. Result content was withheld, and future memory context will remain blocked until the stored content is safe')
+        this.report(
+          'Memory changes committed before a newly registered credential was detected. Result content was withheld, and future memory context will remain blocked until the stored content is safe',
+        )
         return committedProjection(result)
       }
       return result
@@ -472,10 +677,18 @@ export class FileMemoryStore implements CliMemoryStore {
   }
 
   list(signal?: AbortSignal): Promise<MemoryListResult> {
-    return this.operation(signal, async service => { const result = await service.list(); signal?.throwIfAborted(); return result })
+    return this.operation(signal, async service => {
+      const result = await service.list()
+      signal?.throwIfAborted()
+      return result
+    })
   }
 
-  prepareCreate(content: string, actor: MemoryActor, signal?: AbortSignal): Promise<MemoryMutation> {
+  prepareCreate(
+    content: string,
+    actor: MemoryActor,
+    signal?: AbortSignal,
+  ): Promise<MemoryMutation> {
     return this.operation(signal, async service => {
       this.assertNoSecrets(content)
       const mutation = await service.prepareCreate(content, actor)
@@ -484,7 +697,13 @@ export class FileMemoryStore implements CliMemoryStore {
     })
   }
 
-  prepareUpdate(id: string, revision: string, content: string, actor: MemoryActor, signal?: AbortSignal): Promise<MemoryMutation> {
+  prepareUpdate(
+    id: string,
+    revision: string,
+    content: string,
+    actor: MemoryActor,
+    signal?: AbortSignal,
+  ): Promise<MemoryMutation> {
     return this.operation(signal, async service => {
       this.assertNoSecrets(content)
       const mutation = await service.prepareUpdate(id, revision, content, actor)
@@ -501,15 +720,28 @@ export class FileMemoryStore implements CliMemoryStore {
     })
   }
 
-  commit(mutation: MemoryMutation, options: { readonly signal?: AbortSignal; readonly assertCurrent?: () => void } = {}): Promise<MemoryCommitResult> {
+  commit(
+    mutation: MemoryMutation,
+    options: { readonly signal?: AbortSignal; readonly assertCurrent?: () => void } = {},
+  ): Promise<MemoryCommitResult> {
     let captured: MemoryMutation
-    try { plainJson(mutation); this.assertNoSecrets(mutation); captured = structuredClone(mutation) }
-    catch (error) { return Promise.reject(this.safeError(error)) }
-    return this.operation<MemoryCommitResult>(options.signal, service => {
-      options.assertCurrent?.()
-      this.assertNoSecrets(captured)
-      return service.commit(captured, { ...(options.signal ? { signal: options.signal } : {}) })
-    }, result => ({ memories: [], limits: result.limits, contentWithheld: true }), options.assertCurrent)
+    try {
+      plainJson(mutation)
+      this.assertNoSecrets(mutation)
+      captured = structuredClone(mutation)
+    } catch (error) {
+      return Promise.reject(this.safeError(error))
+    }
+    return this.operation<MemoryCommitResult>(
+      options.signal,
+      service => {
+        options.assertCurrent?.()
+        this.assertNoSecrets(captured)
+        return service.commit(captured, { ...(options.signal ? { signal: options.signal } : {}) })
+      },
+      result => ({ memories: [], limits: result.limits, contentWithheld: true }),
+      options.assertCurrent,
+    )
   }
 
   /** Drain admission, not merely a runner's abortable filesystem promise. Reusable between turns. */
@@ -522,12 +754,17 @@ export class FileMemoryStore implements CliMemoryStore {
     let release: (() => Promise<void>) | undefined
     try {
       directory = await this.directoryHandle()
-      if (!sameFile(this.pendingDurability, directory.entry)) throw new Error('Memory directory changed')
+      if (!sameFile(this.pendingDurability, directory.entry))
+        throw new Error('Memory directory changed')
       release = await this.acquire(directory)
       await this.syncDirectory(directory)
-    } catch { this.report('Memory file replacement completed, but shutdown could not confirm directory durability; recovery files were retained') }
-    finally {
-      if (release) await release().catch(() => this.report('Memory lease cleanup failed during shutdown'))
+    } catch {
+      this.report(
+        'Memory file replacement completed, but shutdown could not confirm directory durability; recovery files were retained',
+      )
+    } finally {
+      if (release)
+        await release().catch(() => this.report('Memory lease cleanup failed during shutdown'))
       await directory?.handle?.close().catch(() => undefined)
     }
   }

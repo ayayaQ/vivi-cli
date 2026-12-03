@@ -13,7 +13,8 @@ function validateCount(value: number, field: keyof Usage): void {
 function addCount(total: number, value: number, field: keyof Usage): number {
   validateCount(value, field)
   const sum = total + value
-  if (!Number.isSafeInteger(sum)) throw new RangeError(`Usage ${field} sum exceeds the safe integer range`)
+  if (!Number.isSafeInteger(sum))
+    throw new RangeError(`Usage ${field} sum exceeds the safe integer range`)
   return sum
 }
 
@@ -21,7 +22,10 @@ function addCount(total: number, value: number, field: keyof Usage): number {
  * A missing segment or cache field makes that cache aggregate unreported. */
 export function aggregateUsage(usages: readonly (Usage | undefined)[]): Usage {
   const result: Usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
-  const complete = { cachedInputTokens: usages.length > 0, cacheWriteInputTokens: usages.length > 0 }
+  const complete = {
+    cachedInputTokens: usages.length > 0,
+    cacheWriteInputTokens: usages.length > 0,
+  }
   for (const usage of usages) {
     if (usage === undefined) {
       complete.cachedInputTokens = false
@@ -52,6 +56,8 @@ export function aggregateUsage(usages: readonly (Usage | undefined)[]): Usage {
 /** Keep reported cache reads and writes distinct from unreported values. */
 export function formatUsage(usage: Usage): string {
   const valid = aggregateUsage([usage])
-  return `${valid.inputTokens} in / ${valid.outputTokens} out / ${valid.totalTokens} total\n` +
+  return (
+    `${valid.inputTokens} in / ${valid.outputTokens} out / ${valid.totalTokens} total\n` +
     `Cache input: read ${valid.cachedInputTokens ?? 'unreported'} / write ${valid.cacheWriteInputTokens ?? 'unreported'}`
+  )
 }

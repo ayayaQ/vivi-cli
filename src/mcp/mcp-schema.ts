@@ -10,7 +10,8 @@ export function createMcpSchemaValidator(): McpSchemaValidator {
   return schema => {
     const validate = compiler.getValidator(schema as JsonSchemaType)
     return arguments_ => {
-      if (!validate(arguments_).valid) throw new Error('MCP arguments do not match the captured schema')
+      if (!validate(arguments_).valid)
+        throw new Error('MCP arguments do not match the captured schema')
     }
   }
 }

@@ -13,18 +13,24 @@ export function pastedImagePath(text: string): string | undefined {
     if (path.at(-1) !== quote) return undefined
     path = path.slice(1, -1)
   }
-  if (/"/.test(path) || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) || !/\.(?:png|jpe?g)$/i.test(path)) return undefined
+  if (/"/.test(path) || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) || !/\.(?:png|jpe?g)$/i.test(path))
+    return undefined
   return path
 }
 
 /** Read only this explicitly pasted file, bounded before allocation and validated by encoding. */
-export async function readPastedImagePath(path: string, directory: string, signal: AbortSignal): Promise<Uint8Array> {
+export async function readPastedImagePath(
+  path: string,
+  directory: string,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
   signal.throwIfAborted()
   const file = await open(resolve(directory, path), constants.O_RDONLY | constants.O_NONBLOCK)
   try {
     signal.throwIfAborted()
     const before = await file.stat()
-    if (!before.isFile() || before.size <= 0 || before.size > IMAGE_LIMITS.bytes) throw new Error('Invalid image file size or type')
+    if (!before.isFile() || before.size <= 0 || before.size > IMAGE_LIMITS.bytes)
+      throw new Error('Invalid image file size or type')
     const bytes = Buffer.alloc(before.size + 1)
     let offset = 0
     while (offset < bytes.length) {
@@ -35,11 +41,18 @@ export async function readPastedImagePath(path: string, directory: string, signa
     }
     const after = await file.stat()
     signal.throwIfAborted()
-    if (offset !== before.size || before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) {
+    if (
+      offset !== before.size ||
+      before.size !== after.size ||
+      before.mtimeMs !== after.mtimeMs ||
+      before.ctimeMs !== after.ctimeMs
+    ) {
       throw new Error('Image changed while reading')
     }
     const image = bytes.subarray(0, offset)
     imageMetadata(image)
     return image
-  } finally { await file.close() }
+  } finally {
+    await file.close()
+  }
 }

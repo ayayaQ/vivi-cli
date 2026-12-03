@@ -9,8 +9,15 @@ export const MAX_PROMPT_HISTORY = 100
 const MAX_PROMPT_LENGTH = 65536
 // JSON can expand a UTF-16 code unit to six bytes.
 const MAX_HISTORY_BYTES = MAX_PROMPT_HISTORY * (MAX_PROMPT_LENGTH * 6 + 4) + 64
-interface Draft<T> { text: string; cursor: number; view?: T }
-interface LeaseDatabase { exec(sql: string): unknown; close(): void }
+interface Draft<T> {
+  text: string
+  cursor: number
+  view?: T
+}
+interface LeaseDatabase {
+  exec(sql: string): unknown
+  close(): void
+}
 
 /** Oldest first. Browsing edits are temporary and never mutate submitted history. */
 export class PromptHistory<T = never> {
@@ -19,10 +26,15 @@ export class PromptHistory<T = never> {
   private drafts = new Map<number, Draft<T>>()
 
   constructor(entries: readonly string[] = []) {
-    this.entries = entries.filter(text => text.trim() && text.length <= MAX_PROMPT_LENGTH).slice(-MAX_PROMPT_HISTORY)
+    this.entries = entries
+      .filter(text => text.trim() && text.length <= MAX_PROMPT_LENGTH)
+      .slice(-MAX_PROMPT_HISTORY)
     this.index = this.entries.length
   }
-  reset(): void { this.index = this.entries.length; this.drafts.clear() }
+  reset(): void {
+    this.index = this.entries.length
+    this.drafts.clear()
+  }
   add(text: string): void {
     if (text.trim() && text.length <= MAX_PROMPT_LENGTH && this.entries.at(-1) !== text) {
       this.entries.push(text)
@@ -47,22 +59,32 @@ function hasCode(error: unknown, code: string): boolean {
   return error instanceof Error && 'code' in error && error.code === code
 }
 function ownedPrivate(info: Stats): boolean {
-  return process.platform === 'win32' || ((info.mode & 0o077) === 0 && info.uid === process.getuid?.())
+  return (
+    process.platform === 'win32' || ((info.mode & 0o077) === 0 && info.uid === process.getuid?.())
+  )
 }
 function privateFile(info: Stats): boolean {
-  return info.isFile() && !info.isSymbolicLink() && ownedPrivate(info) && info.size <= MAX_HISTORY_BYTES
+  return (
+    info.isFile() && !info.isSymbolicLink() && ownedPrivate(info) && info.size <= MAX_HISTORY_BYTES
+  )
 }
 
 /** One harness-wide file, independent of workspace, provider and conversation. */
 export class PromptHistoryStore {
   readonly directory: string
   private chain: Promise<void> = Promise.resolve()
-  constructor(directory: string) { this.directory = resolve(directory) }
+  constructor(directory: string) {
+    this.directory = resolve(directory)
+  }
 
   private async checkDirectory(): Promise<Stats | undefined> {
     let info: Stats
-    try { info = await lstat(this.directory) }
-    catch (error) { if (hasCode(error, 'ENOENT')) return; throw error }
+    try {
+      info = await lstat(this.directory)
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return
+      throw error
+    }
     if (!info.isDirectory() || info.isSymbolicLink() || !ownedPrivate(info)) {
       throw new Error('Prompt history requires a private profile directory')
     }
@@ -73,15 +95,29 @@ export class PromptHistoryStore {
     if (!directory) return []
     const target = join(this.directory, 'prompt-history.json')
     let entry: Stats
-    try { entry = await lstat(target) }
-    catch (error) { if (hasCode(error, 'ENOENT')) return []; throw error }
-    if (!privateFile(entry)) throw new Error('Prompt history must be a bounded private regular file')
-    const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    try {
+      entry = await lstat(target)
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return []
+      throw error
+    }
+    if (!privateFile(entry))
+      throw new Error('Prompt history must be a bounded private regular file')
+    const file = await open(
+      target,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    )
     try {
       const info = await file.stat()
       const currentDirectory = await this.checkDirectory()
-      if (!privateFile(info) || info.dev !== entry.dev || info.ino !== entry.ino ||
-        !currentDirectory || currentDirectory.dev !== directory.dev || currentDirectory.ino !== directory.ino) {
+      if (
+        !privateFile(info) ||
+        info.dev !== entry.dev ||
+        info.ino !== entry.ino ||
+        !currentDirectory ||
+        currentDirectory.dev !== directory.dev ||
+        currentDirectory.ino !== directory.ino
+      ) {
         throw new Error('Prompt history file changed')
       }
       const buffer = Buffer.alloc(info.size + 1)
@@ -93,12 +129,19 @@ export class PromptHistoryStore {
       }
       if (offset > info.size) throw new Error('Prompt history file changed')
       const parsed: unknown = JSON.parse(buffer.subarray(0, offset).toString('utf8'))
-      if (!Array.isArray(parsed) || parsed.length > MAX_PROMPT_HISTORY ||
-        !parsed.every(text => typeof text === 'string' && text.trim() && text.length <= MAX_PROMPT_LENGTH)) {
+      if (
+        !Array.isArray(parsed) ||
+        parsed.length > MAX_PROMPT_HISTORY ||
+        !parsed.every(
+          text => typeof text === 'string' && text.trim() && text.length <= MAX_PROMPT_LENGTH,
+        )
+      ) {
         throw new Error('Invalid prompt history')
       }
       return parsed
-    } finally { await file.close() }
+    } finally {
+      await file.close()
+    }
   }
   append(text: string): Promise<void> {
     if (!text.trim() || text.length > MAX_PROMPT_LENGTH) return Promise.resolve()
@@ -106,7 +149,9 @@ export class PromptHistoryStore {
     this.chain = job.catch(() => undefined)
     return job
   }
-  async drain(): Promise<void> { await this.chain }
+  async drain(): Promise<void> {
+    await this.chain
+  }
 
   private async save(text: string): Promise<void> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 })
@@ -117,8 +162,11 @@ export class PromptHistoryStore {
     // existence, owns the lease. The OS releases it even if the process is killed.
     // Do not yield between creation and close: closing an unrelated descriptor
     // can release this process's POSIX locks held by another SQLite connection.
-    try { closeSync(openSync(lockPath, 'wx', 0o600)) }
-    catch (error) { if (!hasCode(error, 'EEXIST')) throw error }
+    try {
+      closeSync(openSync(lockPath, 'wx', 0o600))
+    } catch (error) {
+      if (!hasCode(error, 'EEXIST')) throw error
+    }
     const entry = await lstat(lockPath)
     if (!privateFile(entry) || entry.nlink !== 1) throw new Error('Invalid prompt history lease')
     let database: LeaseDatabase | undefined
@@ -126,9 +174,15 @@ export class PromptHistoryStore {
     const checkLease = async (): Promise<void> => {
       const current = await lstat(lockPath)
       const parent = await this.checkDirectory()
-      if (!privateFile(current) || current.nlink !== 1 ||
-        current.dev !== entry.dev || current.ino !== entry.ino ||
-        !parent || parent.dev !== directory.dev || parent.ino !== directory.ino) {
+      if (
+        !privateFile(current) ||
+        current.nlink !== 1 ||
+        current.dev !== entry.dev ||
+        current.ino !== entry.ino ||
+        !parent ||
+        parent.dev !== directory.dev ||
+        parent.ino !== directory.ino
+      ) {
         throw new Error('Prompt history lease changed')
       }
     }
@@ -137,13 +191,23 @@ export class PromptHistoryStore {
       await checkLease()
       for (const suffix of ['-journal', '-wal', '-shm']) {
         let info
-        try { info = await lstat(lockPath + suffix) }
-        catch (error) { if (hasCode(error, 'ENOENT')) continue; throw error }
-        if (!privateFile(info) || info.nlink !== 1) throw new Error('Invalid prompt history lease sidecar')
+        try {
+          info = await lstat(lockPath + suffix)
+        } catch (error) {
+          if (hasCode(error, 'ENOENT')) continue
+          throw error
+        }
+        if (!privateFile(info) || info.nlink !== 1)
+          throw new Error('Invalid prompt history lease sidecar')
       }
       if ('Bun' in globalThis) {
         const specifier = 'bun:sqlite'
-        const module = await import(specifier) as { Database: new (path: string, options: { create: boolean; readwrite: boolean }) => LeaseDatabase }
+        const module = (await import(specifier)) as {
+          Database: new (
+            path: string,
+            options: { create: boolean; readwrite: boolean },
+          ) => LeaseDatabase
+        }
         database = new module.Database(lockPath, { create: false, readwrite: true })
       } else {
         const { DatabaseSync } = await import('node:sqlite')
@@ -167,12 +231,16 @@ export class PromptHistoryStore {
           acquired = true
           break
         } catch (error) {
-          const busy = error instanceof Error && (
-            ('errcode' in error && (error.errcode === 5 || error.errcode === 6)) ||
-            ('code' in error && (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED')))
+          const busy =
+            error instanceof Error &&
+            (('errcode' in error && (error.errcode === 5 || error.errcode === 6)) ||
+              ('code' in error && (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED')))
           if (!busy) throw error
           if (Date.now() >= deadline) {
-            throw new Error(`Prompt history ${journalConfigured ? 'writer lease' : 'journal setup'} remained busy`, { cause: error })
+            throw new Error(
+              `Prompt history ${journalConfigured ? 'writer lease' : 'journal setup'} remained busy`,
+              { cause: error },
+            )
           }
           await new Promise(resolve => setTimeout(resolve, 25))
         }
@@ -185,7 +253,9 @@ export class PromptHistoryStore {
       try {
         await file.writeFile(`${JSON.stringify(entries.slice(-MAX_PROMPT_HISTORY))}\n`, 'utf8')
         await file.sync()
-      } finally { await file.close() }
+      } finally {
+        await file.close()
+      }
       await checkLease()
       await rename(temporary, join(this.directory, 'prompt-history.json'))
     } finally {

@@ -13,18 +13,36 @@ export type McpOAuthRegistrationDiagnostic =
   | { readonly kind: 'transport-failure'; readonly phase: McpOAuthNetworkPhase }
 
 export class McpOAuthError extends Error {
-  constructor(readonly code: 'cancelled' | 'timeout' | 'callback-unavailable' | 'authorization-denied' |
-    'invalid-plan' | 'client-registration-required' | 'authorization-failed' | 'client-registration-failed' |
-    'client-registration-uncertain' | 'client-registration-cancelled',
+  constructor(
+    readonly code:
+      | 'cancelled'
+      | 'timeout'
+      | 'callback-unavailable'
+      | 'authorization-denied'
+      | 'invalid-plan'
+      | 'client-registration-required'
+      | 'authorization-failed'
+      | 'client-registration-failed'
+      | 'client-registration-uncertain'
+      | 'client-registration-cancelled',
     readonly registrationDiagnostic?: McpOAuthRegistrationDiagnostic,
-    readonly networkPhase?: McpOAuthNetworkPhase) {
-    super({ cancelled: 'MCP sign-in cancelled', timeout: 'MCP sign-in timed out',
-      'callback-unavailable': 'MCP sign-in callback is unavailable', 'authorization-denied': 'MCP sign-in was declined',
-      'invalid-plan': 'MCP sign-in changed; prepare it again', 'client-registration-required': 'MCP requires a registered public OAuth client',
-      'client-registration-failed': 'MCP public client registration failed',
-      'client-registration-cancelled': 'MCP public client registration cancelled before sending',
-      'client-registration-uncertain': 'MCP public client registration is unconfirmed; the service may have created a client. Nothing was stored. Check the service before trying again',
-      'authorization-failed': 'MCP sign-in failed' }[code])
+    readonly networkPhase?: McpOAuthNetworkPhase,
+  ) {
+    super(
+      {
+        cancelled: 'MCP sign-in cancelled',
+        timeout: 'MCP sign-in timed out',
+        'callback-unavailable': 'MCP sign-in callback is unavailable',
+        'authorization-denied': 'MCP sign-in was declined',
+        'invalid-plan': 'MCP sign-in changed; prepare it again',
+        'client-registration-required': 'MCP requires a registered public OAuth client',
+        'client-registration-failed': 'MCP public client registration failed',
+        'client-registration-cancelled': 'MCP public client registration cancelled before sending',
+        'client-registration-uncertain':
+          'MCP public client registration is unconfirmed; the service may have created a client. Nothing was stored. Check the service before trying again',
+        'authorization-failed': 'MCP sign-in failed',
+      }[code],
+    )
     this.name = 'McpOAuthError'
   }
 }
@@ -33,21 +51,45 @@ export class McpOAuthError extends Error {
 export function mcpOAuthRegistrationFailureMessage(serverId: string, error: McpOAuthError): string {
   const diagnostic = error.registrationDiagnostic
   const suffix = 'Check the issuer before retrying; vivi will not automatically register again'
-  if (diagnostic?.kind === 'http-rejected' && Number.isInteger(diagnostic.status) && diagnostic.status >= 400 && diagnostic.status <= 599)
+  if (
+    diagnostic?.kind === 'http-rejected' &&
+    Number.isInteger(diagnostic.status) &&
+    diagnostic.status >= 400 &&
+    diagnostic.status <= 599
+  )
     return `MCP ${serverId} client registration received HTTP ${diagnostic.status} from the issuer. Browser sign-in did not start. ${suffix}`
   if (diagnostic?.kind === 'response-mismatch') {
-    const allowed = ['client_id', 'token_endpoint_auth_method', 'client_secret', 'issuer', 'application_type', 'client_name',
-      'redirect_uris', 'grant_types', 'response_types', 'scope']
+    const allowed = [
+      'client_id',
+      'token_endpoint_auth_method',
+      'client_secret',
+      'issuer',
+      'application_type',
+      'client_name',
+      'redirect_uris',
+      'grant_types',
+      'response_types',
+      'scope',
+    ]
     const fields = allowed.filter(field => diagnostic.fields.includes(field))
     return `MCP ${serverId} client registration returned incompatible metadata${fields.length ? ` (${fields.join(', ')})` : ''}. A client may have been created; browser sign-in did not start. ${suffix}`
   }
   if (diagnostic?.kind === 'invalid-response')
     return `MCP ${serverId} client registration returned an invalid response. A client may have been created; browser sign-in did not start. ${suffix}`
   if (diagnostic?.kind === 'transport-failure') {
-    const phases: Record<McpOAuthNetworkPhase, string> = { dns: 'DNS lookup', tls: 'TLS connection', request: 'request transmission', response: 'response transfer' }
+    const phases: Record<McpOAuthNetworkPhase, string> = {
+      dns: 'DNS lookup',
+      tls: 'TLS connection',
+      request: 'request transmission',
+      response: 'response transfer',
+    }
     const phase = phases[diagnostic.phase]
-    if (phase) return `MCP ${serverId} client registration stopped during ${phase}${diagnostic.phase === 'dns' || diagnostic.phase === 'tls'
-      ? ', before HTTP request transmission' : '; its outcome could not be verified'}. Browser sign-in did not start. ${suffix}`
+    if (phase)
+      return `MCP ${serverId} client registration stopped during ${phase}${
+        diagnostic.phase === 'dns' || diagnostic.phase === 'tls'
+          ? ', before HTTP request transmission'
+          : '; its outcome could not be verified'
+      }. Browser sign-in did not start. ${suffix}`
   }
   return `MCP ${serverId} registration may have been created, but its result could not be verified. ${suffix}`
 }
@@ -61,17 +103,26 @@ export interface McpOAuthCallbackOptions {
   readonly isActive: () => boolean
   readonly registerSecrets: (values: readonly string[]) => void
 }
-export interface McpOAuthCallbackResult { readonly code: string; readonly iss?: string }
+export interface McpOAuthCallbackResult {
+  readonly code: string
+  readonly iss?: string
+}
 export function validateMcpOAuthRedirectPath(path: string): string {
-  if (path.length > 512 || !/^\/(?:[A-Za-z0-9._~-]+\/?)*$/.test(path) ||
-    new URL(path, 'http://127.0.0.1').pathname !== path) throw new McpOAuthError('authorization-failed')
+  if (
+    path.length > 512 ||
+    !/^\/(?:[A-Za-z0-9._~-]+\/?)*$/.test(path) ||
+    new URL(path, 'http://127.0.0.1').pathname !== path
+  )
+    throw new McpOAuthError('authorization-failed')
   return path
 }
 const PAGE = 'MCP sign-in received. You can return to vivi.'
 const INVALID = 'This MCP sign-in callback is invalid.'
-const text = (value: string | null): value is string => !!value && value.length <= 4096 && !/[\u0000-\u0020\u007f-\u009f]/.test(value)
+const text = (value: string | null): value is string =>
+  !!value && value.length <= 4096 && !/[\u0000-\u0020\u007f-\u009f]/.test(value)
 function equal(a: string, b: string): boolean {
-  const left = Buffer.from(a), right = Buffer.from(b)
+  const left = Buffer.from(a),
+    right = Buffer.from(b)
   return left.length === right.length && timingSafeEqual(left, right)
 }
 /** One IPv4 loopback listener owned by one sign-in. Never serves provider text or credentials. */
@@ -86,35 +137,96 @@ export class McpOAuthCallback {
   private connections = 0
   private readonly path: string
   private url: URL | undefined
-  private readonly abort = (): void => { this.fail(new McpOAuthError('cancelled')); void this.close() }
+  private readonly abort = (): void => {
+    this.fail(new McpOAuthError('cancelled'))
+    void this.close()
+  }
   private constructor(private readonly options: McpOAuthCallbackOptions) {
-    this.path = options.path === undefined ? `/mcp-oauth/${randomBytes(24).toString('hex')}` : validateMcpOAuthRedirectPath(options.path)
-    this.result = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject })
+    this.path =
+      options.path === undefined
+        ? `/mcp-oauth/${randomBytes(24).toString('hex')}`
+        : validateMcpOAuthRedirectPath(options.path)
+    this.result = new Promise((resolve, reject) => {
+      this.resolve = resolve
+      this.reject = reject
+    })
     void this.result.catch(() => undefined)
     this.server = createServer({ maxHeaderSize: 8192 }, (request, response) => {
-      const reject = (): void => { response.writeHead(400, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); response.end(INVALID) }
+      const reject = (): void => {
+        response.writeHead(400, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
+        response.end(INVALID)
+      }
       const raw = request.url ?? ''
-      const hosts = request.rawHeaders.filter((_value, index) => index % 2 === 0 && request.rawHeaders[index]?.toLowerCase() === 'host')
-      if (this.settled || options.signal.aborted || !options.isActive() || !this.url || request.method !== 'GET' ||
-        hosts.length !== 1 || request.headers.host !== this.url.host || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') ||
-        Buffer.byteLength(raw) > 8192 || raw.includes('#') || /%(?![\da-f]{2})/i.test(raw) ||
-        request.headers['transfer-encoding'] || request.headers['content-length'] && request.headers['content-length'] !== '0') { reject(); return }
+      const hosts = request.rawHeaders.filter(
+        (_value, index) => index % 2 === 0 && request.rawHeaders[index]?.toLowerCase() === 'host',
+      )
+      if (
+        this.settled ||
+        options.signal.aborted ||
+        !options.isActive() ||
+        !this.url ||
+        request.method !== 'GET' ||
+        hosts.length !== 1 ||
+        request.headers.host !== this.url.host ||
+        !raw.startsWith('/') ||
+        raw.startsWith('//') ||
+        raw.includes('\\') ||
+        Buffer.byteLength(raw) > 8192 ||
+        raw.includes('#') ||
+        /%(?![\da-f]{2})/i.test(raw) ||
+        request.headers['transfer-encoding'] ||
+        (request.headers['content-length'] && request.headers['content-length'] !== '0')
+      ) {
+        reject()
+        return
+      }
       let parsed
-      try { parsed = new URL(raw, this.url) } catch { reject(); return }
-      if (parsed.origin !== this.url.origin || parsed.pathname !== this.path) { reject(); return }
+      try {
+        parsed = new URL(raw, this.url)
+      } catch {
+        reject()
+        return
+      }
+      if (parsed.origin !== this.url.origin || parsed.pathname !== this.path) {
+        reject()
+        return
+      }
       const params = parsed.searchParams
-      if ([...new Set(params.keys())].some(key => params.getAll(key).length !== 1) ||
-        !equal(params.get('state') ?? '', options.state)) { reject(); return }
+      if (
+        [...new Set(params.keys())].some(key => params.getAll(key).length !== 1) ||
+        !equal(params.get('state') ?? '', options.state)
+      ) {
+        reject()
+        return
+      }
       const iss = params.get('iss')
       // Bind both success and error responses before consuming any provider text.
-      if (iss !== null && iss !== options.issuer || options.requireIssuer && iss === null) { reject(); return }
-      const code = params.get('code'), error = params.get('error')
-      if (code !== null && error !== null || !text(code) && !text(error)) { reject(); return }
+      if ((iss !== null && iss !== options.issuer) || (options.requireIssuer && iss === null)) {
+        reject()
+        return
+      }
+      const code = params.get('code'),
+        error = params.get('error')
+      if ((code !== null && error !== null) || (!text(code) && !text(error))) {
+        reject()
+        return
+      }
       if (code) {
-        try { options.registerSecrets([code]) } catch { reject(); this.fail(new McpOAuthError('authorization-failed')); void this.close(); return }
+        try {
+          options.registerSecrets([code])
+        } catch {
+          reject()
+          this.fail(new McpOAuthError('authorization-failed'))
+          void this.close()
+          return
+        }
       }
       this.settled = true
-      response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'Connection': 'close' })
+      response.writeHead(200, {
+        'Content-Type': 'text/plain',
+        'Cache-Control': 'no-store',
+        Connection: 'close',
+      })
       response.end(PAGE)
       if (error) this.reject(new McpOAuthError('authorization-denied'))
       else this.resolve({ code: code!, ...(iss === null ? {} : { iss }) })
@@ -123,11 +235,20 @@ export class McpOAuthCallback {
     this.server.requestTimeout = 5000
     this.server.maxConnections = 16
     this.server.on('connection', socket => {
-      if (++this.connections > 64) { socket.destroy(); this.fail(new McpOAuthError('callback-unavailable')); void this.close(); return }
-      this.sockets.add(socket); socket.setTimeout(5000, () => socket.destroy())
+      if (++this.connections > 64) {
+        socket.destroy()
+        this.fail(new McpOAuthError('callback-unavailable'))
+        void this.close()
+        return
+      }
+      this.sockets.add(socket)
+      socket.setTimeout(5000, () => socket.destroy())
       socket.once('close', () => this.sockets.delete(socket))
     })
-    this.server.on('error', () => { this.fail(new McpOAuthError('callback-unavailable')); void this.close() })
+    this.server.on('error', () => {
+      this.fail(new McpOAuthError('callback-unavailable'))
+      void this.close()
+    })
     options.signal.addEventListener('abort', this.abort, { once: true })
   }
   static async listen(options: McpOAuthCallbackOptions): Promise<McpOAuthCallback> {
@@ -135,26 +256,43 @@ export class McpOAuthCallback {
     const callback = new McpOAuthCallback(options)
     try {
       await new Promise<void>((resolve, reject) => {
-        const failed = (): void => { reject(new McpOAuthError('callback-unavailable')) }
-        const aborted = (): void => { reject(new McpOAuthError('cancelled')) }
-        const cleanup = (): void => { callback.server.removeListener('error', failed); options.signal.removeEventListener('abort', aborted) }
+        const failed = (): void => {
+          reject(new McpOAuthError('callback-unavailable'))
+        }
+        const aborted = (): void => {
+          reject(new McpOAuthError('cancelled'))
+        }
+        const cleanup = (): void => {
+          callback.server.removeListener('error', failed)
+          options.signal.removeEventListener('abort', aborted)
+        }
         callback.server.once('error', failed)
         options.signal.addEventListener('abort', aborted, { once: true })
-        callback.server.listen(options.port, '127.0.0.1', () => { cleanup(); resolve() })
+        callback.server.listen(options.port, '127.0.0.1', () => {
+          cleanup()
+          resolve()
+        })
         void callback.result.catch(() => cleanup())
       })
       const address = callback.server.address()
-      if (!address || typeof address === 'string' || options.signal.aborted || !options.isActive()) throw new McpOAuthError('cancelled')
+      if (!address || typeof address === 'string' || options.signal.aborted || !options.isActive())
+        throw new McpOAuthError('cancelled')
       callback.url = new URL(`http://127.0.0.1:${address.port}${callback.path}`)
       return callback
-    } catch (error) { await callback.close(); throw error }
+    } catch (error) {
+      await callback.close()
+      throw error
+    }
   }
   get redirectUrl(): URL {
     if (!this.url) throw new McpOAuthError('callback-unavailable')
     return new URL(this.url)
   }
   private fail(error: McpOAuthError): void {
-    if (!this.settled) { this.settled = true; this.reject(error) }
+    if (!this.settled) {
+      this.settled = true
+      this.reject(error)
+    }
   }
   close(): Promise<void> {
     if (this.closing) return this.closing

@@ -32,19 +32,48 @@ export interface WindowsCommandProcess {
 
 /** Injection is for deterministic tests; callers should use the default runtime. */
 const windowsCommandPhases = [
-  'helper-start', 'module-start', 'module-ready', 'compile-start', 'compile-ready', 'request-read-start', 'request-read-done',
-  'native-run-start', 'job-created', 'job-ready', 'control-read-start', 'control-eof', 'control-read-error',
-  'process-created', 'process-resumed', 'stdout-pump-start', 'stderr-pump-start',
-  'stdout-pump-eof', 'stderr-pump-eof', 'root-exit', 'job-terminate-start', 'job-empty',
-  'pumps-join-start', 'pumps-finished', 'native-cleanup-finished', 'terminal-frame',
-  'control-close-start', 'control-write-finished', 'helper-close', 'helper-force-close',
-  'protocol-paused', 'protocol-resumed',
+  'helper-start',
+  'module-start',
+  'module-ready',
+  'compile-start',
+  'compile-ready',
+  'request-read-start',
+  'request-read-done',
+  'native-run-start',
+  'job-created',
+  'job-ready',
+  'control-read-start',
+  'control-eof',
+  'control-read-error',
+  'process-created',
+  'process-resumed',
+  'stdout-pump-start',
+  'stderr-pump-start',
+  'stdout-pump-eof',
+  'stderr-pump-eof',
+  'root-exit',
+  'job-terminate-start',
+  'job-empty',
+  'pumps-join-start',
+  'pumps-finished',
+  'native-cleanup-finished',
+  'terminal-frame',
+  'control-close-start',
+  'control-write-finished',
+  'helper-close',
+  'helper-force-close',
+  'protocol-paused',
+  'protocol-resumed',
 ] as const
-export type WindowsCommandPhase = typeof windowsCommandPhases[number]
+export type WindowsCommandPhase = (typeof windowsCommandPhases)[number]
 const allowedPhases = new Set<string>(windowsCommandPhases)
 
 export interface WindowsCommandRuntime {
-  readonly spawn?: (executable: string, args: readonly string[], options: SpawnOptions) => ChildProcess
+  readonly spawn?: (
+    executable: string,
+    args: readonly string[],
+    options: SpawnOptions,
+  ) => ChildProcess
   readonly hostEnv?: Readonly<NodeJS.ProcessEnv>
   readonly cleanupTimeoutMs?: number
   /** Diagnostic hook receives only fixed phase names, never request data. */
@@ -376,7 +405,9 @@ const helperEnvNames = ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'] as cons
 function helperEnvironment(host: Readonly<NodeJS.ProcessEnv>): Record<string, string> {
   const result: Record<string, string> = {}
   for (const wanted of helperEnvNames) {
-    const entry = Object.entries(host).find(([key, value]) => key.toLowerCase() === wanted.toLowerCase() && value !== undefined)
+    const entry = Object.entries(host).find(
+      ([key, value]) => key.toLowerCase() === wanted.toLowerCase() && value !== undefined,
+    )
     if (entry?.[1] !== undefined) result[wanted] = entry[1]
   }
   return result
@@ -389,40 +420,78 @@ function fullyQualified(value: string): boolean {
 }
 
 function validateInput(input: WindowsCommandInput): void {
-  if (!fullyQualified(input.executable) || !fullyQualified(input.cwd)) throw new Error('Windows command executable and cwd must be absolute')
-  if (/^(?:cmd\.exe|command\.com)$/i.test(win32.basename(input.executable))) throw new Error('cmd.exe/command.com custom command-string parsing is unsupported')
-  if (input.executable.includes('\0') || input.cwd.includes('\0') || input.args.some(value => typeof value !== 'string' || value.includes('\0'))) throw new Error('Windows command paths and arguments cannot contain NUL')
+  if (!fullyQualified(input.executable) || !fullyQualified(input.cwd))
+    throw new Error('Windows command executable and cwd must be absolute')
+  if (/^(?:cmd\.exe|command\.com)$/i.test(win32.basename(input.executable)))
+    throw new Error('cmd.exe/command.com custom command-string parsing is unsupported')
+  if (
+    input.executable.includes('\0') ||
+    input.cwd.includes('\0') ||
+    input.args.some(value => typeof value !== 'string' || value.includes('\0'))
+  )
+    throw new Error('Windows command paths and arguments cannot contain NUL')
   const names = new Set<string>()
   for (const [key, value] of Object.entries(input.env)) {
-    if (!key || key.includes('=') || key.includes('\0') || typeof value !== 'string' || value.includes('\0')) throw new Error('Invalid Windows environment entry')
-    if (names.has(key.toLowerCase())) throw new Error('Windows environment names must be unique ignoring case')
+    if (
+      !key ||
+      key.includes('=') ||
+      key.includes('\0') ||
+      typeof value !== 'string' ||
+      value.includes('\0')
+    )
+      throw new Error('Invalid Windows environment entry')
+    if (names.has(key.toLowerCase()))
+      throw new Error('Windows environment names must be unique ignoring case')
     names.add(key.toLowerCase())
   }
 }
 
 /** Windows 10+/Server 2016+ with built-in Windows PowerShell FullLanguage. */
-export async function launchWindowsCommand(input: WindowsCommandInput, runtime: WindowsCommandRuntime = {}): Promise<WindowsCommandProcess> {
+export async function launchWindowsCommand(
+  input: WindowsCommandInput,
+  runtime: WindowsCommandRuntime = {},
+): Promise<WindowsCommandProcess> {
   validateInput(input)
   const env = helperEnvironment(runtime.hostEnv ?? input.env)
-  if (!env.SystemRoot || !fullyQualified(env.SystemRoot)) throw new Error('Windows SystemRoot is unavailable')
+  if (!env.SystemRoot || !fullyQualified(env.SystemRoot))
+    throw new Error('Windows SystemRoot is unavailable')
   // A package-owned diagnostic switch affects only the helper, never the target.
   if (runtime.onPhase) env.VIVI_COMMAND_PHASES = '1'
-  const executable = win32.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const executable = win32.join(
+    env.SystemRoot,
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  )
   // Helper setup only. The approved target environment remains request data.
   env.PSModulePath = win32.join(win32.dirname(executable), 'Modules')
   const stdout = new PassThrough({ highWaterMark: 16_384 })
   const stderr = new PassThrough({ highWaterMark: 16_384 })
   let resolveCompleted!: (value: WindowsCommandResult) => void
-  const completed = new Promise<WindowsCommandResult>(resolve => { resolveCompleted = resolve })
-  const child = (runtime.spawn ?? nodeSpawn)(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedWrapper], {
-    shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'],
+  const completed = new Promise<WindowsCommandResult>(resolve => {
+    resolveCompleted = resolve
   })
+  const child = (runtime.spawn ?? nodeSpawn)(
+    executable,
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encodedWrapper],
+    {
+      shell: false,
+      windowsHide: true,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  )
   // At most one callback per allowlisted phase: diagnostics remain bounded.
   const observedPhases = new Set<WindowsCommandPhase>()
   const reportPhase = (phase: WindowsCommandPhase): void => {
     if (observedPhases.has(phase)) return
     observedPhases.add(phase)
-    try { runtime.onPhase?.(phase) } catch { /* diagnostics cannot control execution */ }
+    try {
+      runtime.onPhase?.(phase)
+    } catch {
+      /* diagnostics cannot control execution */
+    }
   }
   let result: WindowsCommandResult | undefined
   let pending = ''
@@ -443,7 +512,11 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
       // Last-handle close still enforces termination if the helper is unhealthy.
       // A terminal frame verifies tree cleanup, but a wedged helper is still an
       // infrastructure failure rather than a successful command lifecycle.
-      if (terminalReceived && result?.error === undefined) result = { exitCode: null, error: 'Windows command helper did not close after its terminal result' }
+      if (terminalReceived && result?.error === undefined)
+        result = {
+          exitCode: null,
+          error: 'Windows command helper did not close after its terminal result',
+        }
       reportPhase('helper-force-close')
       child.kill('SIGKILL')
     }, runtime.cleanupTimeoutMs ?? 10_000)
@@ -454,7 +527,8 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
     stopping = true
     // Cancellation must not deadlock behind output a caller has stopped reading.
     // Flowing streams still deliver to existing listeners; unread output is drained.
-    stdout.resume(); stderr.resume()
+    stdout.resume()
+    stderr.resume()
     closeControl()
   }
   const failProtocol = (message: string): void => {
@@ -471,17 +545,27 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
       if (!value || typeof value !== 'object') throw new Error('frame')
       const record = value as Record<string, unknown>
       if (record.type === 'phase') {
-        if (typeof record.phase !== 'string' || !allowedPhases.has(record.phase)) throw new Error('phase')
+        if (typeof record.phase !== 'string' || !allowedPhases.has(record.phase))
+          throw new Error('phase')
         reportPhase(record.phase as WindowsCommandPhase)
         return
       }
       if (terminalReceived) throw new Error('frame after terminal result')
       if (record.type === 'stdout' || record.type === 'stderr' || record.type === 'error') {
-        if (typeof record.data !== 'string' || record.data.length > protocolLineLimit || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(record.data)) throw new Error('data')
+        if (
+          typeof record.data !== 'string' ||
+          record.data.length > protocolLineLimit ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(record.data)
+        )
+          throw new Error('data')
         const bytes = Buffer.from(record.data, 'base64')
         if (record.type === 'stdout' || record.type === 'stderr') {
           const output = record.type === 'stdout' ? stdout : stderr
-          if (!output.write(bytes)) { blocked = output; reportPhase('protocol-paused'); child.stdout?.pause() }
+          if (!output.write(bytes)) {
+            blocked = output
+            reportPhase('protocol-paused')
+            child.stdout?.pause()
+          }
         } else {
           result = { exitCode: null, error: bytes.toString('utf8') }
           terminalReceived = true
@@ -489,8 +573,16 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
           closeControl()
         }
       } else if (record.type === 'exit') {
-        const validCode = Number.isInteger(record.exitCode) && (record.exitCode as number) >= 0 && (record.exitCode as number) <= 0xffffffff
-        if (typeof record.stopped !== 'boolean' || (!validCode && !(record.exitCode === null && record.stopped)) || result !== undefined) throw new Error('exit')
+        const validCode =
+          Number.isInteger(record.exitCode) &&
+          (record.exitCode as number) >= 0 &&
+          (record.exitCode as number) <= 0xffffffff
+        if (
+          typeof record.stopped !== 'boolean' ||
+          (!validCode && !(record.exitCode === null && record.stopped)) ||
+          result !== undefined
+        )
+          throw new Error('exit')
         const exitCode = record.exitCode as number | null
         result = record.stopped ? { exitCode, signal: 'SIGTERM' } : { exitCode }
         terminalReceived = true
@@ -499,37 +591,57 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
         // metadata. This is a shutdown handshake, not a command stop request.
         closeControl()
       } else throw new Error('type')
-    } catch { failProtocol('Invalid Windows command helper protocol') }
+    } catch {
+      failProtocol('Invalid Windows command helper protocol')
+    }
   }
   const finish = (): void => {
     if (!closed || settled || blocked) return
     settled = true
     if (stopTimer !== undefined) clearTimeout(stopTimer)
-    stdout.end(); stderr.end()
-    if (pending.length !== 0) result = { exitCode: null, error: 'Incomplete Windows command helper protocol' }
-    resolveCompleted(result ?? { exitCode: null, error: 'Windows command helper closed without verified tree cleanup' + (wrapperDiagnostics ? ': ' + wrapperDiagnostics : '') })
+    stdout.end()
+    stderr.end()
+    if (pending.length !== 0)
+      result = { exitCode: null, error: 'Incomplete Windows command helper protocol' }
+    resolveCompleted(
+      result ?? {
+        exitCode: null,
+        error:
+          'Windows command helper closed without verified tree cleanup' +
+          (wrapperDiagnostics ? ': ' + wrapperDiagnostics : ''),
+      },
+    )
   }
   const processProtocol = (): void => {
-    if (invalidProtocol) { finish(); return }
+    if (invalidProtocol) {
+      finish()
+      return
+    }
     let newline: number
     while (!blocked && (newline = pending.indexOf('\n')) !== -1) {
-      if (newline > protocolLineLimit) { failProtocol('Windows command helper frame exceeded its limit'); break }
+      if (newline > protocolLineLimit) {
+        failProtocol('Windows command helper frame exceeded its limit')
+        break
+      }
       const line = pending.slice(0, newline).replace(/\r$/, '')
       pending = pending.slice(newline + 1)
       frame(line)
       if (invalidProtocol) break
     }
-    if (blocked && pending.length > 131_072) failProtocol('Windows command helper output queue exceeded its limit')
-    else if (!blocked && pending.length > protocolLineLimit) failProtocol('Windows command helper frame exceeded its limit')
+    if (blocked && pending.length > 131_072)
+      failProtocol('Windows command helper output queue exceeded its limit')
+    else if (!blocked && pending.length > protocolLineLimit)
+      failProtocol('Windows command helper frame exceeded its limit')
     finish()
   }
-  for (const stream of [stdout, stderr]) stream.on('drain', () => {
-    if (blocked !== stream) return
-    blocked = undefined
-    reportPhase('protocol-resumed')
-    processProtocol()
-    if (!blocked) child.stdout?.resume()
-  })
+  for (const stream of [stdout, stderr])
+    stream.on('drain', () => {
+      if (blocked !== stream) return
+      blocked = undefined
+      reportPhase('protocol-resumed')
+      processProtocol()
+      if (!blocked) child.stdout?.resume()
+    })
   child.stdout?.setEncoding('utf8')
   child.stdout?.on('data', (chunk: string) => {
     if (settled || invalidProtocol) return
@@ -539,11 +651,29 @@ export async function launchWindowsCommand(input: WindowsCommandInput, runtime: 
   child.stderr?.on('data', (chunk: Buffer) => {
     wrapperDiagnostics = (wrapperDiagnostics + chunk.toString('utf8')).slice(0, 4096)
   })
-  child.stdin?.once('finish', () => { reportPhase('control-write-finished') })
-  child.stdin?.on('error', () => { /* close/error produces the authoritative lifecycle result */ })
-  child.on('error', (error: Error) => { result = { exitCode: null, error: error.message } })
-  child.on('close', () => { reportPhase('helper-close'); closed = true; finish() })
+  child.stdin?.once('finish', () => {
+    reportPhase('control-write-finished')
+  })
+  child.stdin?.on('error', () => {
+    /* close/error produces the authoritative lifecycle result */
+  })
+  child.on('error', (error: Error) => {
+    result = { exitCode: null, error: error.message }
+  })
+  child.on('close', () => {
+    reportPhase('helper-close')
+    closed = true
+    finish()
+  })
   // No provider credentials or model-controlled text appear in helper argv/env.
   child.stdin?.write(JSON.stringify(input) + '\n', 'utf8')
-  return { stdout, stderr, completed, async stop() { requestStop(); await completed } }
+  return {
+    stdout,
+    stderr,
+    completed,
+    async stop() {
+      requestStop()
+      await completed
+    },
+  }
 }

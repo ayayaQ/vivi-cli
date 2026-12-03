@@ -49,6 +49,8 @@
   ],
   "scripts": {
     "build": "node scripts/clean-build.mjs && tsc -p tsconfig.json && node scripts/finish-build.mjs",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
     "test": "npm run build && node --test test/*.test.mjs",
     "test:package": "npm run build && node scripts/test-package.mjs",
     "check": "npm test && npm run test:package",
@@ -77,6 +79,7 @@
   "devDependencies": {
     "@types/node": "26.2.0",
     "@types/picomatch": "4.0.3",
+    "prettier": "3.6.2",
     "typescript": "6.0.3"
   },
   "devEngines": {

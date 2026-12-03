@@ -13,43 +13,162 @@ const MAX_ENTITY_LENGTH = 32
 // Deliberately a documented subset, rather than claiming HTML5's full table.
 // Unknown names and entities without a semicolon remain literal text.
 const NAMED_ENTITIES: Readonly<Record<string, string>> = Object.freeze({
-  amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>', quot: '"', QUOT: '"', apos: "'",
-  nbsp: '\u00a0', copy: '\u00a9', COPY: '\u00a9', reg: '\u00ae', REG: '\u00ae', trade: '\u2122',
-  cent: '\u00a2', pound: '\u00a3', yen: '\u00a5', euro: '\u20ac', sect: '\u00a7', para: '\u00b6',
-  middot: '\u00b7', bull: '\u2022', hellip: '\u2026', mdash: '\u2014', ndash: '\u2013',
-  lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', laquo: '\u00ab', raquo: '\u00bb',
-  times: '\u00d7', divide: '\u00f7', plusmn: '\u00b1', deg: '\u00b0', micro: '\u00b5',
-  acute: '\u00b4', uml: '\u00a8', frac14: '\u00bc', frac12: '\u00bd', frac34: '\u00be',
-  ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', hairsp: '\u200a',
-  zwnj: '\u200c', zwj: '\u200d', lrm: '\u200e', rlm: '\u200f',
-  colon: ':', sol: '/', bsol: '\\', equals: '=', num: '#', percnt: '%', commat: '@', dollar: '$',
-  lpar: '(', rpar: ')', ast: '*', lowbar: '_', period: '.', semi: ';', vert: '|', Tab: '\t', NewLine: '\n',
+  amp: '&',
+  AMP: '&',
+  lt: '<',
+  LT: '<',
+  gt: '>',
+  GT: '>',
+  quot: '"',
+  QUOT: '"',
+  apos: "'",
+  nbsp: '\u00a0',
+  copy: '\u00a9',
+  COPY: '\u00a9',
+  reg: '\u00ae',
+  REG: '\u00ae',
+  trade: '\u2122',
+  cent: '\u00a2',
+  pound: '\u00a3',
+  yen: '\u00a5',
+  euro: '\u20ac',
+  sect: '\u00a7',
+  para: '\u00b6',
+  middot: '\u00b7',
+  bull: '\u2022',
+  hellip: '\u2026',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  laquo: '\u00ab',
+  raquo: '\u00bb',
+  times: '\u00d7',
+  divide: '\u00f7',
+  plusmn: '\u00b1',
+  deg: '\u00b0',
+  micro: '\u00b5',
+  acute: '\u00b4',
+  uml: '\u00a8',
+  frac14: '\u00bc',
+  frac12: '\u00bd',
+  frac34: '\u00be',
+  ensp: '\u2002',
+  emsp: '\u2003',
+  thinsp: '\u2009',
+  hairsp: '\u200a',
+  zwnj: '\u200c',
+  zwj: '\u200d',
+  lrm: '\u200e',
+  rlm: '\u200f',
+  colon: ':',
+  sol: '/',
+  bsol: '\\',
+  equals: '=',
+  num: '#',
+  percnt: '%',
+  commat: '@',
+  dollar: '$',
+  lpar: '(',
+  rpar: ')',
+  ast: '*',
+  lowbar: '_',
+  period: '.',
+  semi: ';',
+  vert: '|',
+  Tab: '\t',
+  NewLine: '\n',
 })
 
 const WINDOWS_1252: Readonly<Record<number, number>> = Object.freeze({
-  128: 0x20ac, 130: 0x201a, 131: 0x0192, 132: 0x201e, 133: 0x2026, 134: 0x2020,
-  135: 0x2021, 136: 0x02c6, 137: 0x2030, 138: 0x0160, 139: 0x2039, 140: 0x0152,
-  142: 0x017d, 145: 0x2018, 146: 0x2019, 147: 0x201c, 148: 0x201d, 149: 0x2022,
-  150: 0x2013, 151: 0x2014, 152: 0x02dc, 153: 0x2122, 154: 0x0161, 155: 0x203a,
-  156: 0x0153, 158: 0x017e, 159: 0x0178,
+  128: 0x20ac,
+  130: 0x201a,
+  131: 0x0192,
+  132: 0x201e,
+  133: 0x2026,
+  134: 0x2020,
+  135: 0x2021,
+  136: 0x02c6,
+  137: 0x2030,
+  138: 0x0160,
+  139: 0x2039,
+  140: 0x0152,
+  142: 0x017d,
+  145: 0x2018,
+  146: 0x2019,
+  147: 0x201c,
+  148: 0x201d,
+  149: 0x2022,
+  150: 0x2013,
+  151: 0x2014,
+  152: 0x02dc,
+  153: 0x2122,
+  154: 0x0161,
+  155: 0x203a,
+  156: 0x0153,
+  158: 0x017e,
+  159: 0x0178,
 })
 
 const BLOCK_TAGS = new Set([
-  'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'details', 'div', 'dl', 'dt',
-  'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'header', 'hr', 'legend', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'summary', 'table',
-  'tbody', 'tfoot', 'thead', 'tr', 'ul',
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'br',
+  'caption',
+  'dd',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'hr',
+  'legend',
+  'li',
+  'main',
+  'nav',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'summary',
+  'table',
+  'tbody',
+  'tfoot',
+  'thead',
+  'tr',
+  'ul',
 ])
 const SUPPRESSED_RAW_TAGS = new Set(['script', 'style', 'noscript', 'iframe', 'noembed'])
 const DISPLAY_RAW_TAGS = new Set(['title', 'textarea', 'xmp'])
 
 function invalidExtraction(): Error & { code: 'invalid_extraction' } {
-  return Object.assign(new Error('HTML extraction did not complete'), { code: 'invalid_extraction' as const })
+  return Object.assign(new Error('HTML extraction did not complete'), {
+    code: 'invalid_extraction' as const,
+  })
 }
 
 function admitSource(source: string, maximumBytes: number = MAX_SOURCE_BYTES): void {
   // Check code units first so byteLength cannot be asked to traverse unbounded input.
-  if (typeof source !== 'string' || source.length > maximumBytes || Buffer.byteLength(source, 'utf8') > maximumBytes) {
+  if (
+    typeof source !== 'string' ||
+    source.length > maximumBytes ||
+    Buffer.byteLength(source, 'utf8') > maximumBytes
+  ) {
     throw invalidExtraction()
   }
 }
@@ -85,12 +204,17 @@ function entityAt(source: string, start: number): Entity | undefined {
   if (source.charCodeAt(start + 1) !== 35) {
     const name = source.slice(start + 1, end)
     // Object.hasOwn excludes names such as constructor and __proto__.
-    return Object.hasOwn(NAMED_ENTITIES, name) ? { text: NAMED_ENTITIES[name]!, end: end + 1 } : undefined
+    return Object.hasOwn(NAMED_ENTITIES, name)
+      ? { text: NAMED_ENTITIES[name]!, end: end + 1 }
+      : undefined
   }
 
   let index = start + 2
   let base = 10
-  if (asciiLower(source.charCodeAt(index)) === 120) { base = 16; index++ }
+  if (asciiLower(source.charCodeAt(index)) === 120) {
+    base = 16
+    index++
+  }
   if (index === end) return undefined
   let value = 0
   for (; index < end; index++) {
@@ -119,11 +243,22 @@ export function decodePublicUrlHtmlEntities(source: string, guard?: () => void):
   let index = 0
   let nextGuard = WORK_QUANTUM
   while (index < source.length) {
-    if (index >= nextGuard) { guard?.(); nextGuard = index + WORK_QUANTUM }
+    if (index >= nextGuard) {
+      guard?.()
+      nextGuard = index + WORK_QUANTUM
+    }
     const entity = source.charCodeAt(index) === 38 ? entityAt(source, index) : undefined
-    if (entity) { chunk += entity.text; index = entity.end }
-    else { chunk += source[index]!; index++ }
-    if (chunk.length >= WORK_QUANTUM) { chunks.push(chunk); chunk = '' }
+    if (entity) {
+      chunk += entity.text
+      index = entity.end
+    } else {
+      chunk += source[index]!
+      index++
+    }
+    if (chunk.length >= WORK_QUANTUM) {
+      chunks.push(chunk)
+      chunk = ''
+    }
   }
   chunks.push(chunk)
   guard?.()
@@ -138,19 +273,28 @@ class BoundedText {
   private pending: 0 | 1 | 2 = 0
 
   boundary(line: boolean): void {
-    if (this.started) this.pending = line ? 2 : Math.max(this.pending, 1) as 1 | 2
+    if (this.started) this.pending = line ? 2 : (Math.max(this.pending, 1) as 1 | 2)
   }
 
   append(text: string): void {
     for (let index = 0; index < text.length; index++) {
       const code = text.charCodeAt(index)
-      if (asciiSpace(code) || code === 0xa0) { this.boundary(false); continue }
-      if (this.pending) { this.write(this.pending === 2 ? '\n' : ' ', 1); this.pending = 0 }
+      if (asciiSpace(code) || code === 0xa0) {
+        this.boundary(false)
+        continue
+      }
+      if (this.pending) {
+        this.write(this.pending === 2 ? '\n' : ' ', 1)
+        this.pending = 0
+      }
       let character = code === 0 ? '\ufffd' : text[index]!
       let bytes = code === 0 ? 3 : code < 0x80 ? 1 : code < 0x800 ? 2 : 3
       if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length) {
         const low = text.charCodeAt(index + 1)
-        if (low >= 0xdc00 && low <= 0xdfff) { character += text[++index]!; bytes = 4 }
+        if (low >= 0xdc00 && low <= 0xdfff) {
+          character += text[++index]!
+          bytes = 4
+        }
       }
       this.write(character, bytes)
       this.started = true
@@ -165,12 +309,16 @@ class BoundedText {
     if (this.bytes + bytes > MAX_OUTPUT_BYTES) throw invalidExtraction()
     this.bytes += bytes
     this.chunk += text
-    if (this.chunk.length >= WORK_QUANTUM) { this.chunks.push(this.chunk); this.chunk = '' }
+    if (this.chunk.length >= WORK_QUANTUM) {
+      this.chunks.push(this.chunk)
+      this.chunk = ''
+    }
   }
 }
 
 function matchesRawTag(source: string, start: number, name: string, closing: boolean): boolean {
-  if (source.charCodeAt(start) !== 60 || (closing && source.charCodeAt(start + 1) !== 47)) return false
+  if (source.charCodeAt(start) !== 60 || (closing && source.charCodeAt(start + 1) !== 47))
+    return false
   const nameStart = start + (closing ? 2 : 1)
   for (let index = 0; index < name.length; index++) {
     if (asciiLower(source.charCodeAt(nameStart + index)) !== name.charCodeAt(index)) return false
@@ -224,14 +372,18 @@ export async function extractPublicUrlHtml(source: string, guard: () => void): P
     const code = source.charCodeAt(index)
 
     if (state === 'comment') {
-      if (source.startsWith('-->', index)) { index += 3; work += 2; state = 'data' }
-      else index++
+      if (source.startsWith('-->', index)) {
+        index += 3
+        work += 2
+        state = 'data'
+      } else index++
       continue
     }
 
     if (state === 'declaration') {
-      if (quote) { if (code === quote) quote = 0 }
-      else if (code === 34 || code === 39) quote = code
+      if (quote) {
+        if (code === quote) quote = 0
+      } else if (code === 34 || code === 39) quote = code
       else if (code === 62) state = 'data'
       index++
       continue
@@ -241,15 +393,30 @@ export async function extractPublicUrlHtml(source: string, guard: () => void): P
       if (!tagNameDone) {
         if (asciiSpace(code) || code === 47 || code === 62) tagNameDone = true
         else {
-          if (tagName.length < 128 && !tagNameTooLong) tagName += String.fromCharCode(asciiLower(code))
-          else { tagName = ''; tagNameTooLong = true }
+          if (tagName.length < 128 && !tagNameTooLong)
+            tagName += String.fromCharCode(asciiLower(code))
+          else {
+            tagName = ''
+            tagNameTooLong = true
+          }
           index++
           continue
         }
       }
-      if (quote) { if (code === quote) quote = 0; index++; continue }
-      if (code === 34 || code === 39) { quote = code; index++; continue }
-      if (code !== 62) { index++; continue }
+      if (quote) {
+        if (code === quote) quote = 0
+        index++
+        continue
+      }
+      if (code === 34 || code === 39) {
+        quote = code
+        index++
+        continue
+      }
+      if (code !== 62) {
+        index++
+        continue
+      }
       index++
       state = 'data'
       if (tagContext !== 'data') {
@@ -320,18 +487,36 @@ export async function extractPublicUrlHtml(source: string, guard: () => void): P
           scriptDashes = 0
         }
       }
-      if (code === 60 && !(rawName === 'script' && scriptMode === 'double-escaped') && matchesRawTag(source, index, rawName, true)) {
+      if (
+        code === 60 &&
+        !(rawName === 'script' && scriptMode === 'double-escaped') &&
+        matchesRawTag(source, index, rawName, true)
+      ) {
         resetTag(true, state)
         state = 'tag'
         index += 2
         work++
         continue
       }
-      if (state === 'raw' || templateDepth) { index++; continue }
+      if (state === 'raw' || templateDepth) {
+        index++
+        continue
+      }
     } else if (state === 'data' && code === 60) {
-      if (source.startsWith('<!--', index)) { state = 'comment'; index += 4; work += 3; continue }
+      if (source.startsWith('<!--', index)) {
+        state = 'comment'
+        index += 4
+        work += 3
+        continue
+      }
       const next = source.charCodeAt(index + 1)
-      if (next === 33 || next === 63) { state = 'declaration'; quote = 0; index += 2; work++; continue }
+      if (next === 33 || next === 63) {
+        state = 'declaration'
+        quote = 0
+        index += 2
+        work++
+        continue
+      }
       const closing = next === 47
       if (asciiLetter(source.charCodeAt(index + (closing ? 2 : 1)))) {
         resetTag(closing, 'data')
@@ -342,8 +527,14 @@ export async function extractPublicUrlHtml(source: string, guard: () => void): P
       }
     }
 
-    if (templateDepth) { index++; continue }
-    const entity = code === 38 && state !== 'plaintext' && rawName !== 'xmp' ? entityAt(source, index) : undefined
+    if (templateDepth) {
+      index++
+      continue
+    }
+    const entity =
+      code === 38 && state !== 'plaintext' && rawName !== 'xmp'
+        ? entityAt(source, index)
+        : undefined
     if (entity) {
       output.append(entity.text)
       work += entity.end - index - 1
