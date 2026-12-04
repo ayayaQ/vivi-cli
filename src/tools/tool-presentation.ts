@@ -312,6 +312,7 @@ function targetSummary(snapshot: ToolPresentation): string | undefined {
     delete_memory: ['id'],
     command_start: ['executable'],
     mcp_setup: ['action', 'id'],
+    configure_feature: ['setting'],
   }
   if (snapshot.name === 'fetch_url' && typeof values.url === 'string') {
     try {

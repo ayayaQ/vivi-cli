@@ -272,6 +272,19 @@ write still requires review; `--disable-notes`, saved notes-off defaults or
 `--no-tools` suppress them. Notes do not enable tools for unverified models and
 do not opt you into app-wide persistent-memory sharing.
 
+## Configure features from chat
+
+In interactive Execute mode with a tool-capable model, ask vivi to turn memory or
+skills on or off for this launch, or to toggle session-note tools for this
+conversation. Review the proposed setting in the terminal and approve it to
+apply after the current turn. For example, type ?Turn memory off for this launch.?
+
+In the full-screen UI you can also ask vivi to change the saved memory or
+session-note default. For example, ?Keep memory off by default? changes future
+full-screen launches. ?Disable session notes by default? applies when opening
+full-screen conversations. Each change requires human approval, including in
+Auto review and Skip permissions.
+
 ## Persistent memory
 
 Memory is off by default. Use `--enable-memory` for a launch, or choose the future

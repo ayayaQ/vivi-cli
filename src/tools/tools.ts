@@ -12,6 +12,7 @@ import { COMMAND_TOOL_NAMES } from '../commands/commands.js'
 import { PUBLIC_URL_TOOL_NAME } from '../web/public-url-tools.js'
 import { WORKSPACE_MUTATION_TOOL_NAMES } from '../workspace/workspace-edit.js'
 import { QUESTION_TOOL_NAME } from './questions.js'
+import { FEATURE_SETTINGS_TOOL } from './feature-settings.js'
 import { MCP_SETUP_TOOL_NAMES } from '../mcp/mcp-setup-tools.js'
 import { isPlanTool, planModeRefusal } from '../permissions/task-mode.js'
 import type { TaskMode } from '../permissions/task-mode.js'
@@ -33,6 +34,7 @@ export type CliToolOutcomePolicy =
 /** Closed inventory. Adding an advertised owned tool requires an explicit evidence policy. */
 export const BUILTIN_TOOL_OUTCOME_POLICIES = Object.freeze({
   code_mode: 'local-mutation',
+  [FEATURE_SETTINGS_TOOL]: 'local-mutation',
   calculate: 'local-read',
   current_time: 'local-read',
   session_status: 'local-read',
@@ -188,6 +190,7 @@ export function createBuiltinToolset(
   taskMode: TaskMode = 'execute',
   questions?: ToolExtension,
   mcpSetup?: ToolExtension,
+  featureSettings?: ToolExtension,
 ): {
   tools: ToolDefinition[]
   readonly signal: AbortSignal
@@ -217,6 +220,7 @@ export function createBuiltinToolset(
       PUBLIC_URL_TOOL_NAME,
       'web_search',
       QUESTION_TOOL_NAME,
+      FEATURE_SETTINGS_TOOL,
       ...MCP_SETUP_TOOL_NAMES,
       'list_mcp_resources',
       'read_mcp_resource',
@@ -237,7 +241,7 @@ export function createBuiltinToolset(
       skills,
       questions,
       mcpSetup,
-      ...(taskMode === 'plan' ? [] : [commands, mcp, publicUrl]),
+      ...(taskMode === 'plan' ? [] : [commands, mcp, publicUrl, featureSettings]),
     ])
       if (extension) {
         builtins.register(
@@ -269,7 +273,7 @@ export function createBuiltinToolset(
       skills,
       questions,
       mcpSetup,
-      ...(taskMode === 'plan' ? [] : [commands, publicUrl]),
+      ...(taskMode === 'plan' ? [] : [commands, publicUrl, featureSettings]),
     ]) {
       for (const tool of extension?.tools ?? [])
         if (allowed.has(tool.definition.name)) own(tool.definition.name)
