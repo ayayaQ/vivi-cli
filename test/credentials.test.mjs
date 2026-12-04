@@ -27,6 +27,8 @@ function fakeNative(platform) {
         vault.set(match[1], Buffer.from(match[2], 'hex').toString('utf8'));
         return result();
       }
+      if (command.args[0] === 'delete-generic-password')
+        return vault.delete(command.args[4]) ? result() : result(44, '', true);
       const key = vault.get(command.args[4]);
       if (key === undefined) return result(44, '', true);
       // Apple security -w prints bare hex if any byte is not printable, otherwise the bytes and LF.
@@ -43,14 +45,16 @@ function fakeNative(platform) {
       assert.ok(provider === 'openai' || provider === 'openrouter');
       const header = `${operation}\n${provider}\n`;
       if (operation === 'save') { vault.set(provider, command.stdin.slice(header.length)); return result(); }
-      assert.equal(operation, 'load');
       assert.equal(command.stdin, header);
+      if (operation === 'delete') return vault.delete(provider) ? result() : result(3);
+      assert.equal(operation, 'load');
       return vault.has(provider) ? result(0, vault.get(provider)) : result(3);
     }
     assert.equal(command.command, 'secret-tool');
     if (command.args.includes('credential-probe')) return result(1);
     const provider = command.args.at(-1);
     if (command.args[0] === 'store') { vault.set(provider, command.stdin); return result(); }
+    if (command.args[0] === 'clear') return vault.delete(provider) ? result() : result(1);
     return vault.has(provider) ? result(0, vault.get(provider)) : result(1);
   };
   return { runner, calls, vault, store: new NativeCredentialStore({ platform, runner }) };
@@ -75,6 +79,30 @@ test('API key validation trims spaces, rejects controls and bounds input without
 });
 
 for (const platform of ['darwin', 'linux', 'win32']) {
+  test(`${platform} removes and verifies only the selected vault slot`, async () => {
+    const { calls, runner, store } = fakeNative(platform);
+    await store.save('openai', fakeKey);
+    await store.save('openrouter', 'unrelated-offline-key');
+    await store.delete('openai');
+    await store.delete('openai');
+    const nextLaunch = createCredentialStore({ platform, runner });
+    assert.equal(await nextLaunch.load('openai'), undefined);
+    assert.equal(await nextLaunch.load('openrouter'), 'unrelated-offline-key');
+    const removal = calls.filter(call => call.args[0] === 'delete-generic-password' ||
+      call.args[0] === 'clear' || call.stdin === 'delete\nopenai\n');
+    assert.equal(removal.length, 2);
+    for (const call of removal) {
+      assert.equal(call.captureStdout, false);
+      assert(!JSON.stringify(call).includes(fakeKey));
+      if (platform === 'darwin') assert.deepEqual(call.args, ['delete-generic-password', '-s', 'vivi-cli', '-a', 'openai']);
+      if (platform === 'linux') assert.deepEqual(call.args, ['clear', 'application', 'vivi-cli', 'provider', 'openai']);
+      if (platform === 'win32') assert.match(call.args.at(-1), /CredDeleteW/);
+    }
+    const ineffective = new NativeCredentialStore({ platform, runner: async call =>
+      call.captureStdout ? result(0, platform === 'darwin' ? macEnvelope(fakeKey) + '\n' : fakeKey) : result() });
+    await assert.rejects(ineffective.delete('openai'), /Unable to remove/);
+  });
+
   test(`${platform} saves both providers in native storage and loads them in a fresh store`, async () => {
     const { calls, runner, store } = fakeNative(platform);
     const env = environmentFingerprint();

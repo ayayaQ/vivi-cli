@@ -13,7 +13,7 @@ test('queued input cannot cross conversation/account/model ownership; clearing e
   const directory = await mkdtemp(join(tmpdir(), 'vivi-steering-app-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, model: 'gpt-5.1', enableTools: false, enableNotes: false })
-  const lines = ['Start', '/new', '/resume', '/provider', '/models', '/effort', '/queue', '/queue clear', '/new', 'Fresh', '/exit']
+  const lines = ['Start', '/new', '/resume', '/account', '/models', '/effort', '/queue', '/queue clear', '/new', 'Fresh', '/exit']
   const sessions = [], inputs = [], outputs = []
   let steering, cancel, providerCalls = 0
   const io = {

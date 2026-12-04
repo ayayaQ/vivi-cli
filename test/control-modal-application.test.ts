@@ -49,7 +49,7 @@ test('Ctrl+P opens real settings subviews, returns to filtered commands and leav
   try {
     await new PreferenceStore(directory).save({ schemaVersion: 1, provider: 'openai', model: 'gpt-5.1', reasoning: 'default',
       reasoningCapabilities: [], enableTools: false, enableNotes: false, enableMemory: false, stream: false, maxRounds: 7 })
-    running = main(['--no-workspace', '--no-skills'], { VIVI_SESSION_DIR: directory }, { tuiIO: io,
+    running = main(['--no-workspace', '--no-skills'], { VIVI_SESSION_DIR: directory, OPENAI_API_KEY: 'fixture-modal-key' }, { tuiIO: io,
       credentials: offlineCredentials, chatgptAuth: offlineChatGptAuth,
       providerFactory: () => ({ async generate() { requests++; throw new Error('Settings must not generate a response') } }) })
     await started; await frame()
@@ -112,7 +112,7 @@ test('direct slash commands and footer shortcuts share modal settings, preserve 
   try {
     await new PreferenceStore(directory).save({ schemaVersion: 1, provider: 'openai', model: 'gpt-5.1', reasoning: 'default',
       reasoningCapabilities: ['low', 'medium', 'high'], enableTools: false, enableNotes: false, enableMemory: false, stream: false, maxRounds: 7 })
-    running = main(['--no-workspace', '--no-skills'], { VIVI_SESSION_DIR: directory }, { tuiIO: io,
+    running = main(['--no-workspace', '--no-skills'], { VIVI_SESSION_DIR: directory, OPENAI_API_KEY: 'fixture-modal-key' }, { tuiIO: io,
       credentials: offlineCredentials, chatgptAuth: offlineChatGptAuth,
       catalog: { list: async () => ({ state: 'cached', models: [{ id: 'gpt-5.1', name: 'Fixture GPT', conversation: 'supported',
         tools: 'unsupported', streaming: 'supported', reasoning: 'supported', efforts: ['low', 'medium', 'high'],
@@ -120,7 +120,7 @@ test('direct slash commands and footer shortcuts share modal settings, preserve 
       providerFactory: () => ({ async generate() { requests++; throw new Error('Settings must not call a provider') } }) })
     await idle()
     const transcript = node('vivi-transcript'), initial = transcript.getChildren().length
-    for (const [slash, heading] of [['/provider', 'Provider'], ['/models', 'Models ·'], ['/effort', 'Reasoning effort'],
+    for (const [slash, heading] of [['/login', 'Log in to a provider'], ['/logout', 'Log out of a provider'], ['/models', 'Models ·'], ['/effort', 'Reasoning effort'],
       ['/notes', 'Session notes'], ['/code-mode', 'Code Mode'], ['/web', 'Web provider'], ['/account', 'ChatGPT account controls']]) {
       await command(slash!); await modal(heading!); await cancel()
       expect(transcript.getChildren().length).toBe(initial)
@@ -148,11 +148,11 @@ test('direct slash commands and footer shortcuts share modal settings, preserve 
     expect(footer.plainText).toContain('gpt-5.1 · default')
     const modelX = footer.x + footer.plainText.indexOf('gpt-5.1')
     const effortX = footer.x + footer.plainText.indexOf('default')
-    // A press on one target and release on the other cannot open either view.
+    // A press and release on different settings targets opens neither view.
     await setup.mockMouse.pressDown(footer.x + 3, footer.y)
-    await setup.mockMouse.release(modelX, footer.y)
+    await setup.mockMouse.release(effortX, footer.y)
     expect(node('vivi-control-overlay')).toBeUndefined()
-    await setup.mockMouse.click(footer.x + 3, footer.y); await modal('Provider'); await cancel()
+    await setup.mockMouse.click(footer.x + 3, footer.y); await modal('Models ·'); await cancel()
     expect((node('vivi-composer') as TextareaRenderable).plainText).toBe('Keep this unfinished draft')
     await setup.mockMouse.click(modelX, footer.y); await modal('Models ·'); await cancel()
     expect((node('vivi-composer') as TextareaRenderable).plainText).toBe('Keep this unfinished draft')

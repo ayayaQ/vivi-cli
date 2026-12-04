@@ -161,7 +161,7 @@ Usage: vivi --provider openai|openrouter|deepseek|chatgpt --model MODEL [options
   --max-rounds NUMBER         Bounded provider rounds, 1..100 (default 25)
   --help                      Show this help
 
-Credentials: API keys via environment or masked /provider setup; official ChatGPT sign-in via vivi auth login or /provider.
+Credentials: API keys via environment or masked /login setup; official ChatGPT sign-in via vivi auth login or /login.
 ChatGPT uses your saved Auto reviewer; configure it once with /reviewer and a supported API credential.
 All four modes and the Auto reviewer are remembered across conversations and launches. Skip permissions bypasses human and AI review. Hard denials remain; unsandboxed commands can act beyond the workspace.
 Full-screen UI requires Bun >=1.3.0; Node >=26.4 supports line/piped mode.
@@ -454,7 +454,7 @@ export function providerForSession(
     const auth = options.chatgptAuth,
       accountId = session.chatgptAccountId
     if (!auth || !accountId)
-      throw new Error('Choose a signed-in ChatGPT account with /provider or vivi auth login')
+      throw new Error('Choose a signed-in ChatGPT account with /login or vivi auth login')
     return createChatGPTProvider({
       model: session.model,
       accountId,

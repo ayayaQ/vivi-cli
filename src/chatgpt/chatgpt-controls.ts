@@ -83,6 +83,7 @@ export async function chooseChatGptAccount(
   io: InteractiveIO,
   auth: ChatGptAuth,
   current?: string,
+  onSignIn?: (account: ChatGptAccount) => Promise<void>,
 ): Promise<ChatGptAccount | undefined> {
   if (io.canAutoReview !== true || io.isClosed) {
     io.write('Continue with ChatGPT requires an interactive terminal\n')
@@ -133,34 +134,14 @@ export async function chooseChatGptAccount(
     if (consent !== 'enable' || io.isClosed) return
     enablePlanUsage = true
   }
-  let sessionOnly = false
   const status = await auth.storageStatus()
   if (io.isClosed) return
-  const storage = await io.choose(
-    'ChatGPT sign-in storage',
-    [
-      ...(status.available
-        ? [
-            {
-              name: `Save securely with ${status.label}`,
-              description: 'Encrypted account credentials, never preferences or transcripts',
-              value: 'save',
-            },
-          ]
-        : []),
-      {
-        name: 'Use for this launch only',
-        description: status.available
-          ? 'Tokens are discarded on exit; registration and host identity remain'
-          : `${status.detail ?? status.label}; no plaintext fallback`,
-        value: 'temporary',
-      },
-      { name: 'Cancel', value: 'cancel' },
-    ],
-    status.available ? 0 : 1,
-  )
-  if (!storage || storage === 'cancel' || io.isClosed) return
-  sessionOnly = storage === 'temporary'
+  if (!status.available) {
+    io.write(
+      'Protected ChatGPT storage is unavailable. Unlock your OS credential store and retry /login\n',
+    )
+    return
+  }
   const controller = new AbortController()
   const dispose = io.onCancel(() => controller.abort())
   try {
@@ -170,9 +151,9 @@ export async function chooseChatGptAccount(
     const selected = await auth.signIn({
       ...(previous ? { accountId: previous.id } : {}),
       ...(enablePlanUsage ? { enablePlanUsage: true } : {}),
-      sessionOnly,
       signal: controller.signal,
     })
+    await onSignIn?.(selected)
     if (controller.signal.aborted || io.isClosed) return
     io.write(chatGptPlanStatus(selected))
     if (!selected.planUsageEnabled) {

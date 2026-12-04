@@ -1,14 +1,19 @@
 # Providers and models
 
-Use `/provider` to sign in with ChatGPT or configure an OpenAI, OpenRouter, or DeepSeek API key. Use `/models` to select a model and `/effort` to set its reasoning effort.
+Use `/login` to sign in with ChatGPT or save an OpenAI, OpenRouter, or DeepSeek
+API key. You can sign in to more than one provider. Use `/models` to search
+their models together and start a fresh conversation with your selection. Use
+`/effort` to set its reasoning effort.
 
-Keys can be saved in an available OS credential store or used for this launch only.
-There is no plaintext key-storage fallback. Conversations are stored locally in
-`~/.vivi/sessions`; keep secrets out of chat and command arguments.
+`/login` uses masked input and saves API keys in your OS credential store.
+Environment keys also appear in the model picker. `/logout` removes the saved
+key and disconnects that provider for the current launch. Remove the provider's
+environment variable separately if it is set, since it will apply again on the
+next launch. Conversations remain in `~/.vivi/sessions`.
 
 ## Continue with ChatGPT
 
-Choose **Continue with ChatGPT** in `/provider`, or use line-mode controls:
+Choose **Continue with ChatGPT** in `/login`, or use line-mode controls:
 
 ```sh
 vivi auth login
@@ -18,9 +23,9 @@ vivi auth logout --chatgpt-account ACCOUNT_ID
 ```
 
 Use the exact registration ID from `auth list`; account/workspace registrations
-remain separate even with the same email. `/models` shows the signed-in account's
-catalog in server order. A [reviewed exact-slug catalog](CHATGPT_MODEL_METADATA.md)
-adds text/streaming support, `low`, `medium`, `high`, `xhigh` and `max` reasoning
+remain separate even with the same email. `/models` shows each signed-in
+account with plan usage enabled and keeps its catalog in server order. A
+[reviewed exact-slug catalog](CHATGPT_MODEL_METADATA.md) adds text/streaming support, `low`, `medium`, `high`, `xhigh` and `max` reasoning
 choices, and local context budgets for these models when the account lists them:
 
 - `gpt-6.1-sol` and `gpt-6.1-terra`: **475,000-token local working budget**
@@ -50,10 +55,10 @@ model coverage, deliberate omissions, source discrepancies and calculations.
 Official dynamic registration uses Vivi's own issued client ID, PKCE and verified
 OIDC identity. No legacy Codex client IDs, shared `auth.json`, or ChatGPT private
 backend endpoints are used. Saved token records are encrypted using an OS-protected
-wrapping key; there is no plaintext fallback. The UI offers an explicit launch-only
-choice when secure storage is unavailable. Signing out clears tokens and attempts
-remote refresh-session revocation, while retaining the nonsecret registration and
-stable opaque host ID. Unconfirmed revocation is reported.
+wrapping key. Sign-in requires access to secure storage. `/logout` lets you select
+an exact account, clears its tokens, and attempts remote refresh-session revocation.
+The nonsecret registration and stable opaque host ID are retained. Unconfirmed
+revocation is reported.
 
 Eligible requests use your ChatGPT plan, never an automatic API-key billing fallback.
 [Manage ChatGPT usage](https://chatgpt.com/settings/usage). Local history is replayed
@@ -65,7 +70,7 @@ OAuth is never sent to the Decisions API. Manual and Skip need no reviewer.
 
 In `/models`, type to filter by ID, name or provider; words can be in any order.
 Use arrows or Page Up/Down to browse, Enter to select, Ctrl+U to clear,
-Ctrl+R to refresh the catalog, and Escape to go back.
+Ctrl+R to refresh the catalogs, and Escape to go back.
 
 Model capabilities use the shared endpoint-aware normalizer with the CLI's existing
 documented OpenAI Responses facts. OpenRouter metadata describes its Chat Completions

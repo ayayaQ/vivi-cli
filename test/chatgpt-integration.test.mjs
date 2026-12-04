@@ -31,7 +31,7 @@ function ioFixture(lines = [], choices = [], interactive = true) {
     get isClosed() { return this.closed }, write(value) { this.output += value }, event() {}, result(value) { this.results.push(value) },
     setSession(value) { this.sessions.push(structuredClone(value)) }, setWorkspace() {}, setApprovalMode() {}, setContext() {}, setTaskMode() {}, addSecrets() {}, setDraft() {},
     async readLine() { return lines.shift() }, async choose(title, values) { this.choices.push({ title, values }); const selected = choices.shift(); if (selected !== undefined) assert(values.some(v => v.value === selected), `${selected} is not in ${title}`); return selected },
-    async chooseSearchable(title, values) { const selected = choices.shift(); if (selected === undefined) return; assert(values.some(v => v.value === selected)); return { kind: 'selected', value: selected, query: '' } },
+    async chooseSearchable(title, values) { this.choices.push({ title, values }); const selected = choices.shift(); if (selected === undefined) return; const matches = values.filter(v => v.value === selected || v.value.endsWith(':' + selected)); assert.equal(matches.length, 1); return { kind: 'selected', value: matches[0].value, query: '' } },
     async askText() {}, async approve(request) { this.approvals.push(request); return false }, onCancel() { return () => {} }, close() { this.closed = true } }
 }
 async function fixture(t) { const directory = await mkdtemp(join(tmpdir(), 'vivi-chatgpt-integration-')); t.after(() => rm(directory, { recursive: true, force: true })); return directory }
@@ -193,9 +193,57 @@ test('TUI account/workspace switch creates isolated history and current account 
   }
 })
 
+test('unified picker combines API models and eligible ChatGPT accounts, then logout removes only the chosen account', async t => {
+  const directory = await fixture(t)
+  const disabled = 'c'.repeat(64)
+  const auth = authFixture([account(A), account(B), account(disabled, { planUsageEnabled: false })])
+  const listed = []
+  const catalog = { async list(provider, credential) {
+    listed.push([provider, credential])
+    return { state: 'fresh', models: [{ ...unknownModel('shared-id'), conversation: 'supported' }] }
+  } }
+  const choices = ['chatgpt:' + B + ':shared-id', B, 'openai:shared-id']
+  const io = ioFixture(['/models', 'Account B', '/logout', 'Blocked', '/models', 'API model', '/exit'], choices)
+  const credentials = { async load() {}, async status() { return { available: false, label: 'Fixture vault' } } }
+  const used = []
+  assert.equal(await main(['--no-workspace', '--session-dir', directory], { OPENAI_API_KEY: 'fixture-openai-key' }, {
+    tuiIO: io, credentials, chatgptAuth: auth, catalog,
+    providerFactory: session => ({ async generate() {
+      used.push([session.provider, session.chatgptAccountId])
+      return { content: 'Done', toolCalls: [] }
+    } }),
+  }), 0)
+  assert.deepEqual(used, [['chatgpt', B], ['openai', undefined]])
+  assert.deepEqual(auth.state.logouts, [B])
+  assert.match(io.output, /before sending another message/)
+  const pickers = io.choices.filter(choice => choice.title.startsWith('Models ·'))
+  assert.deepEqual(pickers.map(({ values }) => values.map(row => row.value)), [
+    ['openai:shared-id', 'chatgpt:' + A + ':shared-id', 'chatgpt:' + B + ':shared-id'],
+    ['openai:shared-id', 'chatgpt:' + A + ':shared-id'],
+  ])
+  assert(!listed.some(([, credential]) => credential === disabled))
+  assert.equal(listed.filter(([, credential]) => credential === B).length, 1)
+})
+
+test('ChatGPT login requires protected storage and no longer offers a storage picker', async t => {
+  for (const available of [true, false]) {
+    const directory = await fixture(t)
+    const auth = authFixture([account(A, { signedIn: false })])
+    auth.storageStatus = async () => ({ available, label: 'Fixture vault' })
+    const io = ioFixture(['/login', '/exit'], ['chatgpt', A])
+    assert.equal(await main(['--no-workspace', '--session-dir', directory], {}, {
+      tuiIO: io, chatgptAuth: auth,
+      providerFactory: () => assert.fail('Sign-in does not open a model'),
+    }), 0)
+    assert.deepEqual(io.choices.map(({ title }) => title), ['Log in to a provider', 'ChatGPT accounts and workspaces'])
+    assert.equal(auth.state.signIns.length, available ? 1 : 0)
+    if (available) assert.equal(auth.state.signIns[0].sessionOnly, undefined)
+    else assert.match(io.output, /Protected ChatGPT storage is unavailable/)
+  }
+})
 test('ChatGPT picker enables tools without a follow-up prompt for reviewed and new models, respecting explicit opt-out', async t => {
   for (const model of ['gpt-6.1-sol', 'future-model']) for (const disabled of [false, true]) {
-    const directory = await fixture(t), auth = authFixture(), used = []
+    const directory = await fixture(t), auth = authFixture([account(A)]), used = []
     await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, provider: 'chatgpt', chatgptAccountId: A, model })
     const catalog = { async list(provider, selected) {
       assert.equal(provider, 'chatgpt'); assert.equal(selected, A)
@@ -292,12 +340,12 @@ test('terminal ChatGPT rejection revokes Skip and cleans owned fake background j
 test('routine saved-account reauthorization does not force consent; disabled plan use needs an explicit Enable choice', async () => {
   for (const signedIn of [false, true]) {
     const auth = authFixture([account(A, { signedIn, planUsageEnabled: false })])
-    const io = ioFixture([], signedIn ? [A, 'cancel'] : [A, 'save'])
+    const io = ioFixture([], signedIn ? [A, 'cancel'] : [A])
     await chooseChatGptAccount(io, auth, A)
     assert.equal(auth.state.signIns.length, signedIn ? 0 : 1)
     if (!signedIn) assert.equal(auth.state.signIns[0].enablePlanUsage, undefined)
   }
-  const auth = authFixture([account(A, { planUsageEnabled: false })]), io = ioFixture([], [A, 'enable', 'save'])
+  const auth = authFixture([account(A, { planUsageEnabled: false })]), io = ioFixture([], [A, 'enable'])
   await chooseChatGptAccount(io, auth, A)
   assert.equal(auth.state.signIns.length, 1); assert.equal(auth.state.signIns[0].enablePlanUsage, true)
 })

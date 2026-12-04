@@ -515,6 +515,17 @@ export class ChatGptAuthStore {
     await this.writeMetadata(data)
     for (const account of data.accounts) await this.writeAccount(account, data.hostId)
   }
+  /** Discovery can skip opening a lease or creating a host identity on an unused profile. */
+  async hasSavedRegistrations(): Promise<boolean> {
+    if (!(await this.directoryInfo())) return false
+    try {
+      await lstat(join(this.directory, 'registrations.json'))
+      return true
+    } catch (error) {
+      if (missing(error)) return false
+      throw storageError()
+    }
+  }
   /** Basic verified registration mapping only. No credentials are read or required. */
   async readMetadata(signal?: AbortSignal): Promise<ChatGptAuthData> {
     return this.locked(async () => this.metadata(await this.host()), signal)

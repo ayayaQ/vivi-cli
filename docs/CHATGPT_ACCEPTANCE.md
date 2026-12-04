@@ -27,7 +27,7 @@ stage must never be promoted to a pass by a successful neighboring stage.
 | `chatgptRestart` | A new process using the same artifact restores the selected saved sign-in through OS-protected wrapping storage. Locked storage is recorded separately. |
 | `chatgptLogout` | The selected registration is signed out and cannot silently reuse saved tokens; other registrations remain intact. Local logout alone does not prove remote revocation. |
 | `chatgptRevocation` | Separately authorized remote revocation is actually confirmed. Offline, failed or uncertain revocation is blocked/failed, never inferred from logout. |
-| `chatgptSessionOnly` | Explicit session-only choice works when persistence is unavailable, makes no native save and leaves the registration signed out after restart. Do not silently reactivate an older saved token set. |
+| `chatgptSessionOnly` | Historical stage for artifacts with a launch-only sign-in option. Record it as `not_run` for artifacts whose `/login` requires protected storage. |
 | `chatgptInference` | Only after separate explicit authorization, one selected plan account completes the approved request with no API-key fallback. Authentication success does not establish request success. |
 
 The exact required check identifiers are exported as `manualStageChecks` from

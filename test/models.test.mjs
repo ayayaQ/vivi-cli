@@ -188,7 +188,7 @@ test('authentication denial never falls back to cached models and never echoes r
   deny = true
   await assert.rejects(catalog.list('openai', 'fake', undefined, true), error => /access was denied/.test(error.message) && !error.message.includes('sensitive'))
   await assert.rejects(catalog.list('openai', 'fake'), /access was denied/)
-  await assert.rejects(catalog.list('openai'), /\/provider/)
+  await assert.rejects(catalog.list('openai'), /\/login/)
 })
 test('malformed/oversized bodies and aborts return safe errors without retaining an invalid cache', async () => {
   for (const fetcher of [async () => new Response('{broken'), async () => new Response('x', { headers: { 'Content-Length': '4194305' } }),

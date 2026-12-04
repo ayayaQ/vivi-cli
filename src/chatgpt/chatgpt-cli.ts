@@ -20,9 +20,9 @@ export const CHATGPT_AUTH_HELP = `Usage: vivi auth login [--chatgpt-account ID] 
 
 Login uses official Continue with ChatGPT in your system browser and protected
 storage. It never imports another app's tokens. Login requires an interactive
-terminal; /provider also offers explicit launch-only sign-in. Accounts with the
-same email remain distinct registrations. Logout clears local tokens, retains the
-registration/host identity, and attempts to revoke the renewable session.
+terminal. Accounts with the same email remain distinct registrations. Logout clears
+local tokens, retains the registration and host identity, and attempts to revoke the
+renewable session.
 ChatGPT plan usage: ${CHATGPT_USAGE_URL}
 `
 export function isChatGptCliCommand(args: readonly string[]): boolean {
@@ -118,8 +118,7 @@ export async function runChatGptCli(
     dispose = io.onCancel(() => controller.abort())
     if (options.action === 'list') {
       const accounts = await auth.listAccounts()
-      if (!accounts.length)
-        io.write('No saved ChatGPT accounts. Use vivi auth login or /provider\n')
+      if (!accounts.length) io.write('No saved ChatGPT accounts. Use vivi auth login or /login\n')
       for (const account of accounts)
         io.write(
           `${account.id} · ${JSON.stringify(account.label)} · ${account.signedIn ? (account.planUsageEnabled ? 'ChatGPT plan enabled' : 'Plan usage disabled') : 'Signed out'}\n`,
@@ -142,7 +141,7 @@ export async function runChatGptCli(
     const status = await auth.storageStatus()
     if (!status.available)
       throw new Error(
-        'Protected ChatGPT storage is unavailable. Use /provider in an interactive launch for explicit launch-only sign-in; no plaintext fallback',
+        'Protected ChatGPT storage is unavailable. Unlock your OS credential store and retry',
       )
     const approved = await io.approve(
       {
