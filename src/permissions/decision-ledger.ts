@@ -20,10 +20,16 @@ export type DecisionLedgerToolName =
   | 'delete_memory'
   | 'workspace_create_text'
   | 'workspace_edit_text'
+  | 'workspace_delete_file'
+  | 'workspace_move_file'
+  | 'workspace_mkdir'
+  | 'command_start'
+  | 'mcp_operation'
+  | 'save_skill'
   | 'code_mode'
   | 'fetch_url'
   | 'web_search'
-export type DecisionLedgerSource = 'automatic' | 'human-once' | 'human-deny'
+export type DecisionLedgerSource = 'automatic' | 'human-once' | 'human-deny' | 'revision-requested'
 export type DecisionLedgerState =
   | 'reviewed'
   | 'commit_started'
@@ -83,8 +89,8 @@ export interface DecisionLedgerRecord {
   readonly runId: string
   readonly callId: string
   readonly toolName: DecisionLedgerToolName
-  /** fetch_url rows audit approval admission, never network transmission or retrieval. */
-  readonly actionKind?: 'network-admission'
+  /** Admission rows carry only the review decision for a prospective operation. */
+  readonly actionKind?: 'network-admission' | 'command-admission'
   readonly policyRevision: string
   readonly provider: 'openai' | 'openrouter'
   readonly model: string
@@ -132,11 +138,17 @@ const toolNames: readonly string[] = [
   'delete_memory',
   'workspace_create_text',
   'workspace_edit_text',
+  'workspace_delete_file',
+  'workspace_move_file',
+  'workspace_mkdir',
+  'command_start',
+  'mcp_operation',
+  'save_skill',
   'code_mode',
   'fetch_url',
   'web_search',
 ]
-const sources: readonly string[] = ['automatic', 'human-once', 'human-deny']
+const sources: readonly string[] = ['automatic', 'human-once', 'human-deny', 'revision-requested']
 const states: readonly string[] = [
   'reviewed',
   'commit_started',
@@ -304,13 +316,15 @@ export function validateDecisionLedgerRecord(value: unknown): DecisionLedgerReco
   check(
     record.toolName === 'fetch_url' || record.toolName === 'web_search'
       ? record.actionKind === 'network-admission'
-      : !Object.hasOwn(record, 'actionKind'),
+      : record.toolName === 'command_start'
+        ? record.actionKind === 'command-admission'
+        : !Object.hasOwn(record, 'actionKind'),
     'invalid action kind',
   )
   check(
-    !['fetch_url', 'web_search'].includes(String(record.toolName)) ||
+    !['fetch_url', 'web_search', 'command_start'].includes(String(record.toolName)) ||
       !Object.hasOwn(record, 'resultRevision'),
-    'network admission has no retrieval revision',
+    'admission has no result revision',
   )
   check(record.provider === 'openai' || record.provider === 'openrouter', 'unknown provider')
   check(

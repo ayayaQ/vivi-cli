@@ -15,7 +15,7 @@ import { QUESTION_TOOL_NAME } from './questions.js'
 import { MCP_SETUP_TOOL_NAMES } from '../mcp/mcp-setup-tools.js'
 import { isPlanTool, planModeRefusal } from '../permissions/task-mode.js'
 import type { TaskMode } from '../permissions/task-mode.js'
-import type { ReviewSource } from '../permissions/auto-review.js'
+import type { ReviewEvaluation, ReviewSource } from '../permissions/auto-review.js'
 export { calculate }
 
 /** Closed set of host-owned reads/informational tools. Names alone are not execution evidence. */
@@ -95,6 +95,12 @@ export interface ApprovalRequest {
   currentRevision: number | string
   /** Presentation only: the host-prepared workspace diff already included in description. */
   workspaceDiff?: string
+  /** Structured display of the review and exact action already captured in description. */
+  autoReview?: {
+    readonly actionDescription: string
+    readonly explanation: string
+    readonly evaluation?: ReviewEvaluation
+  }
 }
 export interface ToolHost {
   enableNotes: boolean

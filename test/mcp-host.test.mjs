@@ -69,8 +69,12 @@ async function fixture(t, input = {}) {
     async approve(request, signal) { approvals.push(request); return input.approve ? input.approve(request, signal, subject) : input.approved ?? true },
     onMcpNotice(message) { notices.push(message) }, onReviewNotice(message) { notices.push(message) },
     decisionReview: { canAutoReview: true, accountRevision: () => 'fixture-account', provider: {
-      id: 'openai', model: 'gpt-6-luna', async evaluate() { state.judges++; throw new Error('MCP must never invoke Auto review') }
-    }, ledger: { async upsert() { state.audits++; throw new Error('MCP must never enter the local-write audit') } } },
+      id: 'openai', model: 'gpt-6-luna', async evaluate(review) {
+        state.judges++
+        return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+          answers: review.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: input.probability ?? 1 })) }
+      }
+    }, ledger: { async upsert() { state.audits++ } } },
     provider: { async generate(input_) { state.generations++; providerInputs.push(structuredClone(input_));
       return input.generate ? input.generate(input_, subject) : state.generations === 1 ? answer('', [call(alias, { query: 'ordinary fixture text' })]) : answer()
     } }, ...input.options }
@@ -316,12 +320,12 @@ test('local captured MCP resource metadata has exact live, final and cold-resume
   assert.deepEqual(subject.methods.slice(before), [])
 })
 
-for (const mode of ['manual', 'auto']) for (const approved of [true, false]) test(`${mode} MCP tools always use exact human approval (${approved ? 'allow' : 'deny'})`, async t => {
-  const subject = await fixture(t, { approved })
+for (const mode of ['manual', 'auto']) for (const approved of [true, false]) test(`${mode} MCP tools apply the current review decision (${approved ? 'allow' : 'deny'})`, async t => {
+  const subject = await fixture(t, { approved, probability: approved ? 1 : 0.01 })
   subject.host.setApprovalMode(mode)
   const result = await subject.host.send('Use the fixture tool')
-  assert.equal(result.status, 'completed'); assert.equal(subject.approvals.length, 1)
-  assert.equal(subject.state.judges, 0); assert.equal(subject.state.audits, 0); assert.equal(subject.state.captures, 1)
+  assert.equal(result.status, 'completed'); assert.equal(subject.approvals.length, mode === 'auto' && approved ? 0 : 1)
+  assert.equal(subject.state.judges, mode === 'auto' ? 1 : 0); assert.equal(subject.state.audits, mode === 'auto' ? approved ? 2 : 1 : 0); assert.equal(subject.state.captures, 1)
   assert.equal(subject.invocations().length, approved ? 1 : 0)
   assert.equal(resultOf(result).isError ?? false, !approved)
   if (approved) {
@@ -329,9 +333,11 @@ for (const mode of ['manual', 'auto']) for (const approved of [true, false]) tes
     assert.deepEqual(subject.invocations()[0].params.arguments, { query: 'ordinary fixture text' })
     assert.match(resultOf(result).content, /TOOL_RESPONSE/)
   }
-  assert.match(subject.approvals[0].description, /docs/)
-  assert.match(subject.approvals[0].description, /same\/name/)
-  assert.match(subject.approvals[0].description, /maxLength/)
+  if (subject.approvals.length) {
+    assert.match(subject.approvals[0].description, /docs/)
+    assert.match(subject.approvals[0].description, /same\/name/)
+    assert.match(subject.approvals[0].description, /maxLength/)
+  }
   assert(subject.providerInputs[0].tools.some(tool => tool.name === alias))
   assert(!JSON.stringify(subject.providerInputs).includes('NEVER_PROMOTE_SERVER_INSTRUCTIONS'))
   assert(!subject.host.session.history.some(message => message.role === 'system'))
@@ -384,12 +390,11 @@ for (const protocol of ['legacy', '2026-07-28']) test(`${protocol} ready metadat
   subject.host.setApprovalMode('auto')
   const before = subject.methods.length
   const result = await subject.host.send('List and read the exact resource')
-  assert.equal(result.status, 'completed', JSON.stringify(result.error)); assert.equal(subject.approvals.length, 1)
-  assert.equal(subject.approvals[0].call.name, 'read_mcp_resource')
+  assert.equal(result.status, 'completed', JSON.stringify(result.error)); assert.equal(subject.approvals.length, 0)
   assert.equal(subject.invocations().length, 1); assert.equal(subject.invocations()[0].method, 'resources/read')
   assert.equal(subject.invocations()[0].params.uri, uri)
   assert.deepEqual(subject.methods.slice(before).filter(method => method.endsWith('/list')), [])
-  assert.equal(subject.state.judges, 0); assert.equal(subject.state.audits, 0)
+  assert.equal(subject.state.judges, 1); assert.equal(subject.state.audits, 2)
 })
 
 for (const badUri of ['fixture://exact/other', 'file:///etc/passwd', 'fixture:///{name}', 'https://example.com/resource']) test(`unlisted exact URI is rejected before review: ${badUri}`, async t => {
@@ -498,7 +503,7 @@ test('remote isError is preserved and Auto notices do not claim an external writ
   subject.host.setApprovalMode('auto')
   const result = await subject.host.send('Use the fixture tool')
   assert.equal(resultOf(result).isError, true); assert.match(resultOf(result).content, /REMOTE_ERROR_TEXT/)
-  assert.equal(subject.invocations().length, 1); assert.equal(subject.state.judges, 0)
+  assert.equal(subject.invocations().length, 1); assert.equal(subject.state.judges, 1)
   assert(!subject.notices.some(message => /saved|saving|save was made|returned a response/.test(message)))
   assert(subject.notices.some(message => /returned an error/.test(message)))
 })
@@ -566,7 +571,7 @@ for (const encoded of ['fixture-known-secret', 'fixture\\u002dknown\\u002dsecret
       options: { onReviewNotice(message, context) {
         subject.notices.push(message)
         // Display summaries may gain metadata; inject at the same owned, settled response boundary.
-        if (context?.toolName === alias && context.state === 'saved' && context.source === 'human') subject.secrets.push('fixture-known-secret')
+        if (context?.toolName === alias && context.state === 'admitted' && context.source === 'automatic') subject.secrets.push('fixture-known-secret')
       } } })
     const disk = await useFileSessionStore(subject)
     subject.host.setApprovalMode('auto')
@@ -878,7 +883,7 @@ test('retained outcome capacity blocks new owned calls with exact no-send histor
 
 for (const protocol of ['legacy', '2026-07-28']) for (const approved of [false, true]) test(`${protocol} template read uses exact existing human approval in Auto (${approved})`, async t => {
   const arguments_ = { serverId: 'docs', uriTemplate: 'fixture:///{name}', variables: { name: 'approved/é' } }
-  const subject = await fixture(t, { protocol, resources: true, approved, generate({ messages, tools }, subject) {
+  const subject = await fixture(t, { protocol, resources: true, approved, probability: 0.01, generate({ messages, tools }, subject) {
     assert(tools.some(tool => tool.name === 'read_mcp_resource_template'))
     if (subject.state.generations === 1) return answer('', [call('list_mcp_resources', {})])
     if (subject.state.generations === 2) {
@@ -897,7 +902,7 @@ for (const protocol of ['legacy', '2026-07-28']) for (const approved of [false, 
   assert.match(subject.approvals[0].description, /Catalog descriptor/)
   assert.equal(subject.invocations().length, approved ? 1 : 0)
   if (approved) assert.equal(subject.invocations()[0].params.uri, 'fixture:///approved%2F%C3%A9')
-  assert.equal(subject.state.judges, 0); assert.equal(subject.state.audits, 0)
+  assert.equal(subject.state.judges, 1); assert.equal(subject.state.audits, approved ? 2 : 1)
   assert(!subject.methods.slice(before).some(method => method.endsWith('/list')))
 })
 for (const variables of [{}, { name: 7 }, { name: ['x'] }, { name: 'x', extra: 'y' }, { name: 'offline-known-secret' }]) test(`template arguments rejected before approval: ${JSON.stringify(variables)}`, async t => {

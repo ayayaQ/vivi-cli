@@ -200,11 +200,11 @@ Large text pastes collapse into removable blocks; paste the same text again besi
 /mode chooses Manual / Auto review / Skip permissions / Plan for this conversation. /mode plan enters read-only planning; /mode manual returns to human-reviewed execution.
 Shift+Tab cycles Manual / Auto review / Skip permissions / Plan in the idle composer and preserves your draft; selecting Auto enables it immediately.
 /processes lists background jobs; logs ID, stop ID, restart ID and stop-all manage them. F6 stops the selected job; F7 stops all, even while working or in a dialog.
-/commands proposes workspace commands by default; every exact unsandboxed command needs fresh human approval in Manual/Auto; explicitly enrolled Skip permissions skips ordinary prompts. /commands off disables proposals; /commands on restores them.
+/commands proposes workspace commands by default. Manual asks before each launch and Auto assesses the exact command for risk. /commands off disables proposals and /commands on restores them.
 /skills lists and inspects standard skills and prepares creator drafts for human-reviewed saving.
 /code-mode lets you turn JavaScript tool queries on or off and saves your choice for future interactive launches.
 /instructions status|reload|disable manages launch-local AGENTS.md guidance.
-/mcp manages trusted installed server connections; each launch starts disabled. Remote tool calls/resources need human approval in Manual/Auto; enrolled Skip applies only to already-connected servers.
+/mcp manages trusted installed server connections. Each launch starts disabled. Connected remote tool calls and resource reads use the active permission mode.
 MCP sign-in can be saved securely and refreshed before an approved Connect. Disconnect retains it; Sign out forgets saved tokens locally. Session-only sign-in is an explicit choice.
 /context shows effective-request tokens, capacity and output reserve; /compact summarizes older provider context while keeping the full local transcript.\n/menu opens actions (/settings is a legacy alias); /session shows the current ID and usage; /exit quits.
 Mouse: drag-select text to copy on release; click the footer model or effort for settings, action buttons, picker rows, tool headers and dialog choices; wheel scrolls. Tool details start collapsed. Ctrl+O toggles the latest call. Approvals select Approve by default and require confirmation.

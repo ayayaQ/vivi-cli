@@ -12,7 +12,7 @@ import { createMcpSchemaValidator } from './mcp-schema.js'
 import { expandMcpTemplate } from './mcp-templates.js'
 
 export { MCP_RESOURCE_TOOL_NAMES } from '@ayayaq/vivi/extensions/mcp'
-export const MCP_GUIDANCE = `${SHARED_MCP_GUIDANCE.replaceAll('separate human approval', 'host admission under the current permission mode')} In this CLI, Manual and Auto require fresh human approval for remote operations; Skip permissions bypasses ordinary calls and reads on already-connected servers, not setup, connection or sign-in controls. A confirmed successful MCP response establishes only the response status; arbitrary third-party effects remain unknown. Inspect the affected resource before claiming an intended remote change was completed.`
+export const MCP_GUIDANCE = `${SHARED_MCP_GUIDANCE.replaceAll('separate human approval', 'host admission under the current permission mode')} In this CLI, Manual asks before connected remote operations and Auto assesses the exact operation for risk. Skip permissions bypasses ordinary review for already-connected servers. Setup, connection and sign-in use their own controls. A confirmed successful MCP response establishes only the response status; arbitrary third-party effects remain unknown. Inspect the affected resource before claiming an intended remote change was completed.`
 type ReviewMcpOperation = (
   operation: McpPreparedOperation,
   signal: AbortSignal,

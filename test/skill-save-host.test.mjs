@@ -57,16 +57,22 @@ for (const kind of ['headless', 'plan', 'no-tools', 'disabled']) test(`${kind} d
   await f.host.send('Create this skill'); assert.equal(reviews, 0); assert.deepEqual(await readdir(f.profile), [])
 })
 
-test('Auto mode still requires human review and never calls the model reviewer for skill saving', async t => {
+test('Auto mode reviews the exact skill revision before saving once', async t => {
   let rounds = 0, human = 0, automatic = 0
   const f = await fixture(t, { decisionReview: {
-    provider: { id: 'openai', model: 'gpt-6-luna', async evaluate() { automatic++; throw new Error('Unexpected automatic skill review') } },
+    provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
+      automatic++
+      assert.equal(request.snapshot.toolCall.name, 'save_skill')
+      assert.equal(request.snapshot.inputData.after, content)
+      return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+        answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 1 })) }
+    } },
     ledger: { async upsert() {} }, canAutoReview: true, accountRevision: () => 'account-1'
   }, approve: async () => { human++; return true }, provider: { async generate(input) {
     assert(input.tools.some(tool => tool.name === 'save_skill')); return ++rounds === 1 ? answer([call]) : answer()
   } } })
   f.host.setApprovalMode('auto'); await f.host.send('Create this skill')
-  assert.equal(human, 1); assert.equal(automatic, 0); assert.equal((await f.skills.snapshot()).document('brief-summary').content, content)
+  assert.equal(human, 0); assert.equal(automatic, 1); assert.equal((await f.skills.snapshot()).document('brief-summary').content, content)
 })
 
 test('Skip still requires exact human review for installed skills and never invokes a model reviewer', async t => {

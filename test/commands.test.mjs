@@ -226,11 +226,11 @@ test('disabling commands during pending enrollment cannot resurrect permission',
   await assert.rejects(subject.workspace.enable(subject.context, subject.signal), /enrollment changed/)
   assert.equal(subject.workspace.isEnabled, false)
 })
-test('every new command is human-reviewed with resolved executable, argv, cwd, env names and timeout', async t => {
+test('manual command prompts show exact executable, argv, cwd and lifetime in a compact format', async t => {
   const subject = await fixture(t); await enable(subject)
   const prepared = await subject.workspace.prepare(call().arguments)
   const metadata = prepared.preparedAction
-  assert.deepEqual(metadata.effects.map(effect => effect.review), ['manual']); assert.equal(metadata.complete, false)
+  assert.deepEqual(metadata.effects.map(effect => effect.review), ['model-review']); assert.equal(metadata.complete, false)
   assert.equal(routePreparedAction({ sessionId: 'fixture', runId: 'fixture', toolCall: call(),
     userRequest: { id: 'fixture', text: 'fixture', approvedScope: {} }, policyRevision: 'fixture',
     resourceRevisions: { [metadata.effects[0].resourceId]: 'fixture' }, inputData: {}, preparedAction: metadata }).route, 'manual')
@@ -241,7 +241,9 @@ test('every new command is human-reviewed with resolved executable, argv, cwd, e
   }
   assert.equal(subject.state.approvals.length, 3)
   const approval = subject.state.approvals[1]
-  for (const label of ['Executable:', 'Arguments:', 'Working directory:', 'Environment names:', 'Hard timeout:', 'shell:false']) assert(approval.description.includes(label))
+  for (const label of ['Executable:', 'Arguments:', 'Working directory:', 'hard timeout', 'Runs unsandboxed']) assert(approval.description.includes(label))
+  assert(!approval.description.includes('Environment names:'))
+  assert(!approval.description.includes(COMMAND_DISCLOSURE))
   assert(approval.description.includes(JSON.stringify(subject.workspace.directory))); assert(approval.description.includes('fixture-output'))
 })
 test('captured target environment binds preparation and cannot drift with the live host', async t => {

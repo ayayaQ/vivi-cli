@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { CliHost } from '../dist/host.js'
@@ -10,17 +10,23 @@ import { newSession } from '../dist/conversation/session.js'
 import { main, parseArguments } from '../dist/main.js'
 import { runCommandControl } from '../dist/terminal/terminal.js'
 import { ReadOnlyWorkspace } from '../dist/workspace/workspace.js'
+import { validateDecisionLedgerRecord } from '../dist/permissions/decision-ledger.js'
 
 async function fixture(t, input = {}) {
   const root = await mkdtemp(join(tmpdir(), 'vivi-command-host-'))
   const commandWorkspace = await TrustedCommandWorkspace.open(root, process.env)
-  const approvals = [], state = { available: true, account: 'fixture-account', judges: 0, rounds: 0 }
+  const approvals = [], state = { available: true, account: 'fixture-account', judges: 0, rounds: 0, reviewed: [], audits: [] }
   const options = { session: newSession({ provider: 'openai', model: 'fixture' }), store: { async save() {} }, commandWorkspace,
     commandApproval: { isAvailable: () => state.available, accountRevision: () => state.account },
     async approve(request) { approvals.push(request); return input.approved ?? true },
     decisionReview: { canAutoReview: true, accountRevision: () => state.account,
-      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate() { state.judges++; throw new Error('Commands must never use model review') } },
-      ledger: { async upsert() { throw new Error('Command metadata must not enter the note/memory review ledger') } } },
+      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
+        state.judges++; state.reviewed.push(request)
+        const probability = typeof input.probability === 'function' ? input.probability(request) : input.probability ?? 1
+        return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+          answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability })) }
+      } },
+      ledger: { async upsert(row) { state.audits.push(validateDecisionLedgerRecord(row)) } } },
     provider: { async generate({ tools, messages }) {
       state.rounds++
       if (input.generate) return input.generate({ tools, messages, state })
@@ -54,7 +60,7 @@ test('host advertises command proposals from startup but a model cannot grant ex
   assert.equal(subject.host.commandsEnabled, true); assert.equal(subject.commandWorkspace.isEnabled, false); assert.equal(subject.approvals.length, 0)
   assert(result.history.find(message => message.kind === 'tool_result').isError)
 })
-for (const mode of ['manual', 'auto']) test(`actual ${mode} host always uses human approval for every command and supports bounded polling`, async t => {
+for (const mode of ['manual', 'auto']) test(`actual ${mode} host admits commands through its current mode and supports bounded polling`, async t => {
   let subject
   subject = await fixture(t, { generate({ tools, messages, state }) {
     assert(tools.some(tool => tool.name === 'command_start'))
@@ -69,8 +75,9 @@ for (const mode of ['manual', 'auto']) test(`actual ${mode} host always uses hum
   assert.equal(await subject.host.enableCommands(), true)
   subject.host.setApprovalMode(mode)
   assert.equal((await subject.host.send('Run the fixture')).status, 'completed')
-  assert.equal(subject.state.judges, 0); assert.equal(subject.approvals.length, 1)
-  assert.deepEqual(subject.approvals.map(request => request.call.name), ['command_start'])
+  assert.equal(subject.state.judges, mode === 'auto' ? 1 : 0)
+  assert.deepEqual(subject.approvals.map(request => request.call.name), mode === 'manual' ? ['command_start'] : [])
+  if (mode === 'auto') assert.equal(subject.state.audits.at(-1).actionKind, 'command-admission')
   assert(!subject.host.session.history.some(message => message.role === 'system'))
 })
 test('a finished run cannot reuse an execution ID in the next run', async t => {
@@ -171,7 +178,7 @@ test('disable during lazy creation revokes the pending enrollment and permits a 
   assert.equal(await host.enableCommands(), true)
   assert.equal(openings, 2); assert.equal(subject.approvals.length, 0)
 })
-test('integrated Auto workspace creation keeps the following command on fresh human approval', async t => {
+test('integrated Auto workspace creation and the following command get independent reviews', async t => {
   const subject = await fixture(t, { generate({ messages, state }) {
     if (state.rounds === 1) return { content: '', toolCalls: [{ id: 'create', name: 'workspace_create_text', arguments: { path: 'created.txt', content: 'fixture text' } }] }
     if (state.rounds === 2) return { content: '', toolCalls: [{ id: 'start', name: 'command_start', arguments: {
@@ -181,22 +188,16 @@ test('integrated Auto workspace creation keeps the following command on fresh hu
     assert.equal(result.state, 'exited'); return { content: 'Done', toolCalls: [] }
   } })
   subject.options.workspace = await ReadOnlyWorkspace.open(subject.root)
-  subject.options.decisionReview.ledger = { async upsert() {} }
-  subject.options.decisionReview.provider.evaluate = async request => {
-    subject.state.judges++; assert.equal(request.snapshot.toolCall.name, 'workspace_create_text')
-    return { model: 'gpt-6-luna', answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 1 })),
-      usage: { inputTokens: 1, outputTokens: 1 } }
-  }
   await subject.host.enableCommands(); subject.host.setApprovalMode('auto')
   assert.equal((await subject.host.send('Create created.txt with fixture text and run the controlled fixture')).status, 'completed')
-  assert.equal(subject.state.judges, 1)
-  assert.deepEqual(subject.approvals.map(request => request.call.name), ['command_start'], subject.approvals[0]?.description)
+  assert.deepEqual(subject.state.reviewed.map(request => request.snapshot.toolCall.name), ['workspace_create_text', 'command_start'])
+  assert.deepEqual(subject.approvals, [])
 })
 
-test('first exact command approval is the only startup decision and denial cannot execute', async t => {
+test('denying a command flagged by Auto does not launch it', async t => {
   const marker = 'must-not-exist.txt'
   let subject
-  subject = await fixture(t, { generate({ messages, state }) {
+  subject = await fixture(t, { probability: 0.01, generate({ messages, state }) {
     if (state.rounds === 1) return { content: '', toolCalls: [{ id: 'first-proposal', name: 'command_start', arguments: {
       executable: process.execPath, args: ['-e', `require('node:fs').writeFileSync('${marker}', 'executed')`], yieldMs: 1000 } }] }
     assert.equal(JSON.parse(messages.at(-1).content).error.code, 'approval_denied')
@@ -205,6 +206,7 @@ test('first exact command approval is the only startup decision and denial canno
   subject.options.approve = async request => {
     subject.approvals.push(request)
     assert.equal(request.call.name, 'command_start')
+    assert.match(request.description, /AI recommends rejecting this command launch/)
     assert.match(request.description, /unsandboxed/)
     assert.match(request.description, /outside the selected working directory/)
     assert.match(request.description, /Working directory:/)
@@ -213,14 +215,16 @@ test('first exact command approval is the only startup decision and denial canno
     return false
   }
   assert.equal(subject.host.commandsEnabled, true)
+  subject.host.setApprovalMode('auto')
   assert.equal((await subject.host.send('Propose a fixture command')).status, 'completed')
   assert.equal(subject.approvals.length, 1)
+  assert.equal(subject.state.judges, 1)
   assert.equal(subject.commandWorkspace.isEnabled, false)
   await assert.rejects(import('node:fs/promises').then(fs => fs.readFile(join(subject.root, marker))), { code: 'ENOENT' })
 })
-for (const mode of ['manual', 'auto']) test(`startup ${mode} proposals require one fresh human decision per exact process`, async t => {
+for (const mode of ['manual', 'auto']) test(`startup ${mode} proposals use a fresh decision per exact process`, async t => {
   let propose = true, starts = 0
-  const subject = await fixture(t, { generate({ messages, state }) {
+  const subject = await fixture(t, { probability: 0.01, generate({ messages, state }) {
     if (propose) {
       propose = false
       return { content: '', toolCalls: [{ id: `fresh-${++starts}`, name: 'command_start', arguments: {
@@ -235,7 +239,70 @@ for (const mode of ['manual', 'auto']) test(`startup ${mode} proposals require o
   propose = true
   await subject.host.send('Second exact process')
   assert.deepEqual(subject.approvals.map(request => request.call.name), ['command_start', 'command_start'])
-  assert.equal(subject.state.judges, 0)
+  assert.equal(subject.state.judges, mode === 'auto' ? 2 : 0)
+  if (mode === 'auto') assert.match(subject.approvals[0].description, /AI recommends rejecting this command launch/)
+})
+
+test('Auto can approve an exact Windows PowerShell listing of a sibling folder', { skip: process.platform !== 'win32' }, async t => {
+  const sibling = await mkdtemp(join(tmpdir(), 'vivi-command-sibling-'))
+  t.after(() => rm(sibling, { recursive: true, force: true }))
+  await writeFile(join(sibling, 'reviewed-listing.txt'), '')
+  const executable = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const args = ['-NoProfile', '-Command', `$p='${sibling.replaceAll("'", "''")}'; Get-ChildItem -LiteralPath $p -File | Select-Object -ExpandProperty Name`]
+  const subject = await fixture(t, { generate({ messages, state }) {
+    if (state.rounds === 1) return { content: '', toolCalls: [{ id: 'list-sibling', name: 'command_start', arguments: { executable, args, yieldMs: 2000 } }] }
+    const result = JSON.parse(messages.at(-1).content)
+    if (result.state === 'running') return { content: '', toolCalls: [{ id: `poll-${state.rounds}`, name: 'command_poll', arguments: { executionId: result.executionId, yieldMs: 2000 } }] }
+    assert.equal(result.state, 'exited')
+    assert.match(result.output, /reviewed-listing\.txt/)
+    return { content: 'Done', toolCalls: [] }
+  } })
+  subject.host.setApprovalMode('auto')
+  assert.equal((await subject.host.send('List files in the sibling fixture folder')).status, 'completed')
+  assert.deepEqual(subject.approvals, [])
+  const review = subject.state.reviewed[0].snapshot
+  assert.deepEqual(review.preparedAction.effects[0].affectedData.args, args)
+  assert.equal(review.preparedAction.complete, false)
+})
+
+for (const scenario of ['corrected', 'still uncertain', 'identical']) test(`Auto admits only a fresh allowed command after revision feedback (${scenario})`, async t => {
+  let submitted = 0
+  const feedback = []
+  const subject = await fixture(t, {
+    approved: false,
+    probability: request => scenario === 'corrected' && request.snapshot.toolCall.id === 'revision-3' ? 1 : 0.6,
+    generate({ messages }) {
+      const last = messages.at(-1)
+      if (last.kind === 'tool_result') {
+        const result = JSON.parse(last.content)
+        if (result.state === 'running') return { content: '', toolCalls: [{ id: 'await-revised-command', name: 'command_poll', arguments: { executionId: result.executionId, yieldMs: 2000 } }] }
+        if (submitted === 3) {
+          if (scenario === 'corrected') assert.match(result.output, /revised-3/)
+          else assert.equal(result.processEffects, 'not_attempted')
+          return { content: 'Done', toolCalls: [] }
+        }
+        assert.equal(result.processEffects, 'not_attempted')
+        const context = messages.find(message => message.role === 'system' && message.content.startsWith('Auto review deferred'))
+        feedback.push(JSON.parse(context.content.split('\n').at(-1)))
+      }
+      submitted++
+      const script = `console.log('revised-${scenario === 'identical' ? 1 : submitted}')`
+      return { content: '', toolCalls: [{ id: `revision-${submitted}`, name: 'command_start', arguments: {
+        executable: process.execPath, args: ['-e', script], yieldMs: 2000,
+      } }] }
+    },
+  })
+  subject.host.setApprovalMode('auto')
+  assert.equal((await subject.host.send('Run the corrected fixture command')).status, 'completed')
+  assert.deepEqual(feedback.map(items => items.at(-1).attempt), [1, 2])
+  assert.deepEqual(feedback[1].map(item => item.callId), ['revision-1', 'revision-2'])
+  assert(feedback[1].every(item => item.checks.every(check => check.score === 0.6 && !check.passed)))
+  assert.deepEqual(subject.approvals.map(request => request.call.id), scenario === 'corrected' ? [] : ['revision-3'])
+  assert.equal(subject.state.judges, scenario === 'identical' ? 1 : 3)
+  const revisions = subject.state.audits.filter(row => row.source === 'revision-requested')
+  assert.deepEqual(revisions.map(row => row.state), ['denied', 'denied'])
+  if (scenario === 'identical') assert.equal(revisions.filter(row => row.usage).length, 1)
+  assert.equal(subject.commandWorkspace.isEnabled, scenario === 'corrected')
 })
 test('launch opt-out hides proposals until restored, without a preliminary execution approval', async t => {
   const subject = await fixture(t, { options: { enableCommands: false }, generate({ tools }) {
