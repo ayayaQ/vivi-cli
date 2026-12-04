@@ -195,7 +195,7 @@ export async function chooseEffort(
 const COMMAND_HELP = `${USER_SHELL_DISCLOSURE}\nEnter submits; Ctrl+J adds a line. Shift/Alt+Enter also adds a line when the terminal reports it. Up/Down browses the last 100 prompts across workspaces and launches, from the first/last composer row. Down restores your draft. Tab completes slash commands above the composer.
 Large text pastes collapse into removable blocks; paste the same text again beside its block to expand. Ctrl+V or Alt+V pastes clipboard images with thumbnails (vision model and workspace tools required).
 /provider sets up an OpenAI, OpenRouter or DeepSeek chat key; /web independently selects Direct, DeepSeek or Disabled; /reviewer changes the saved Auto reviewer; /models opens the model picker; /effort selects supported reasoning.
-/new starts fresh; /resume explicitly resumes a local session; /rename names the current session; /notes changes the session-note default for new conversations.
+/new or /clear starts a fresh conversation; /resume explicitly resumes a local session; /rename names the current session; /notes changes the session-note default for new conversations.
 /memories manages this launch’s app-wide saved context and its future-launch default; it is plaintext locally and sent to the selected provider when enabled.
 /mode chooses Manual / Auto review / Skip permissions / Plan for this conversation. /mode plan enters read-only planning; /mode manual returns to human-reviewed execution.
 Shift+Tab cycles Manual / Auto review / Skip permissions / Plan in the idle composer and preserves your draft; selecting Auto enables it immediately.
@@ -1986,6 +1986,7 @@ async function runManagedApplication(
       if (io.isClosed) continue
       if (line === undefined || line.trim() === '/exit') return 0
       let command = line.trim()
+      if (command === '/clear') command = '/new'
       if (command === '/menu' || command === '/settings') {
         io.setControlMode?.(true)
         if (reopenControls) await io.showControlOutput?.()

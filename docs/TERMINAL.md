@@ -14,7 +14,7 @@ the existing provider/key and model pickers automatically. Escape cancels; use
 - `/models` — search and select a model
 - `/effort` — choose a supported reasoning effort
 - `/mode` — choose Manual, Auto review, Skip permissions or Plan
-- `/new` — start a fresh conversation
+- `/new` or `/clear` — start a fresh conversation. Use `/resume` to return to the previous conversation.
 - `/resume` — continue a saved conversation
 - `/rename` — rename the current conversation (or `/rename NAME` in line mode)
 - `/notes` — change the session-note default for new conversations
