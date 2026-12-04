@@ -56,8 +56,7 @@ or renames one to an absent destination inside the workspace. Both require the
 latest `workspace_read` SHA-256 revision and files no larger than 256 KiB. Deletion
 also requires a complete review diff within 48 KiB. Directory moves and recursive
 deletion are unavailable. `workspace_mkdir` creates one absent directory; parent
-folders must already exist. These operations require human review in Manual and
-Auto, while explicitly enrolled Skip permissions retains ordinary host checks.
+folders must already exist. Manual asks before changing files. Auto assesses each exact proposal for risk. Skip permissions retains ordinary host checks.
 Both move endpoints follow workspace policy and project guidance. Moves create an
 exclusive destination copy, verify bytes, then remove the source. An interrupted
 move can leave both paths; a partial result identifies this and requires inspection
@@ -116,14 +115,22 @@ Mention an image path to let the agent inspect it with `workspace_read_image` wh
 Command proposals are available from startup with a selected workspace, supported
 tools and an interactive approval surface. The first exact `command_start` approval
 includes the unsandboxed-execution disclosure; there is no separate enablement
-approval. Every new process needs fresh human approval in Manual and Auto.
+approval. Manual asks for each process launch. Auto sends each exact agent-proposed launch, including restarts, to the configured reviewer.
 Explicitly enrolled Skip permissions skips that ordinary prompt, not command validation.
 `/commands off` or `--disable-commands` disables proposals; `/commands on` restores
 them for this launch/session. Execution permission is never saved or restored
 from history. Piped/headless input cannot approve a process.
 
+For file inspection within the workspace, vivi prefers `workspace_list`,
+`workspace_read`, `workspace_glob` and `workspace_search`. In Auto, the reviewer can
+approve routine shell reads, including PowerShell pipelines and reads of a project
+the user named outside the working directory. The reviewer sees the resolved
+executable, exact arguments, working directory and runtime limits. Shell commands
+run as the current OS user and can act outside the workspace.
+
 The approval shows the resolved executable, exact argv array, resolved working
-directory, environment variable names, and hard timeout. Execution uses
+directory, and foreground timeout or background lifetime. `/commands` shows the
+full disclosure about unsandboxed execution and environment handling. Execution uses
 `shell:false`; to use shell syntax, explicitly request a shell executable and its
 arguments. Ordinary commands stay foreground/turn-scoped: `command_poll` reads
 bounded output and `command_stop` halts the process tree; turn completion or
@@ -172,8 +179,7 @@ use and emit progress on stderr. That output is preserved; request an explicit
 Start a submitted message with `!` to run the remaining text as a shell script,
 then let the agent continue from its actual output and exit status. **Send approves
 that exact unsandboxed command**; there is no second confirmation. Agent-proposed
-`command_start` calls require fresh human approval in Manual and Auto; deliberately
-enrolled Skip permissions skips that ordinary prompt.
+`command_start` uses the active permission mode for each launch.
 The composer marks shell input before submission. A busy `!` waits until the
 current turn and its cleanup finish; queued commands run in FIFO order. Interrupt
 & send cancels the current turn first. Ordinary Escape/Ctrl-C stops the active
@@ -216,8 +222,8 @@ provider; instructions and imported UTF-8 text resources load progressively thro
 
 The bundled read-only `skill-creator` can draft an instruction-only skill, then propose
 `save_skill`. Interactive Execute mode shows the exact before/after SKILL.md source,
-canonical name and SHA-256 revisions for an explicit human review. Auto and Skip permissions still
-require that same human review; the automatic reviewer cannot approve skill saves.
+canonical name and SHA-256 revisions for exact review. Auto assesses the proposed
+skill for risk. Manual and Skip permissions ask for a human decision.
 Plan, noninteractive launches and models without tools cannot save. A successful save
 becomes discoverable on the next turn; the current turn keeps its fixed catalog.
 

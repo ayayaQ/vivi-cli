@@ -90,7 +90,7 @@ for (const operation of ['search', 'fetch']) {
 for (const config of [{}, { auto: true, reviewFailure: true }, { auto: true, probability: .8 }]) test(`denial blocks paid dispatch ${JSON.stringify(config)}`, async t => {
   const f = await fixture(t, config)
   assert.equal(body(await f.host.send(`Search ${query}`)).success, false)
-  assert.equal(f.sends.length, 0); assert.equal(f.humans.length, 1)
+  assert.equal(f.sends.length, 0); assert.equal(f.humans.length, config.probability === .8 ? 0 : 1)
 })
 test('unknown paid send is not retried within the same user turn and stays unknown in durable evidence', async t => {
   const f = await fixture(t, { auto: true, transportFailure: true, generate(_input, round) {

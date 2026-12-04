@@ -8,7 +8,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AutoReviewController, AUTO_REVIEW_THRESHOLDS, autoReviewPolicy,
-  reviewContainsSecret, reviewDigest, reviewIsSensitive, reviewFallbackDescription, AUTO_REVIEW_SHARING_REVISION, AUTO_REVIEW_POLICY_REVISION } from '../dist/permissions/auto-review.js'
+  reviewContainsSecret, reviewDigest, reviewIsSensitive, reviewFallbackDescription, AUTO_REVIEW_SHARING_REVISION, AUTO_REVIEW_POLICY_REVISION, AUTO_REVIEW_MAX_CALLS } from '../dist/permissions/auto-review.js'
 import { CliHost } from '../dist/host.js'
 import { FileMemoryStore } from '../dist/state/memory.js'
 import { FileSessionStore, newSession, SessionCommitError } from '../dist/conversation/session.js'
@@ -130,6 +130,42 @@ for (const response of [
   const subject = fixture({ response })
   await subject.execute(); assert.equal(subject.state.human, 1); assert.equal(subject.state.commits, 0)
 })
+for (const persistent of [false, true]) test(`OpenAI invalid wire response ${persistent ? 'falls back once with transport details' : 'recovers with one exact retry'}`, async t => {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://api.openai.com/v1/decisions')
+    const body = JSON.parse(init.body)
+    requests.push(body)
+    const answers = body.questions.map(({ name }) => ({ name, type: 'predicate', probability: 1 }))
+    return new Response(JSON.stringify({
+      model: 'gpt-6-luna', answers: persistent || requests.length === 1 ? answers.slice(1) : answers,
+      usage: { input_tokens: 12, output_tokens: 0, total_tokens: 12,
+        input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } }
+    }), { headers: { 'content-type': 'application/json', 'x-request-id': 'req_fixture0123456789' } })
+  })
+  const provider = deferredDecisionProvider({ provider: 'openai', model: 'fixture' }, { OPENAI_API_KEY: 'fake-key' }, decisionProviderForSession)
+  const subject = fixture({ providerOverride: provider })
+  assert.equal(await subject.execute(), persistent ? undefined : 2)
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[0], requests[1])
+  assert.equal(subject.state.human, persistent ? 1 : 0)
+  assert.equal(subject.state.commits, persistent ? 0 : 1)
+  if (persistent) {
+    assert.match(subject.state.humanRequest.autoReview.explanation, /invalid response on both attempts \(HTTP 200 · JSON response · request req_fixture0123456789\)/)
+    subject.proposal.approval.call.id = 'another-proposal'
+    subject.proposal.approval.call.arguments.value = 'green'
+    await subject.execute()
+    assert.equal(requests.length, 3, 'a second proposal in this turn does not renew the retry')
+  }
+})
+test('review ownership revoked before an invalid-response retry prevents a second call', async () => {
+  const subject = fixture({ response: { model: 'gpt-6-luna', answers: [], usage: { inputTokens: 1, outputTokens: 0 } },
+    onNotice(state, message) { if (message.includes('Retrying the review once')) state.account = 'replacement' } })
+  await assert.rejects(subject.execute(), /stale/)
+  assert.equal(subject.state.calls, 1)
+  assert.equal(subject.state.human, 0)
+  assert.equal(subject.state.commits, 0)
+})
 test('model rejection can be approved once only by the existing human path', async () => {
   const subject = fixture({ probability: 0.01, approved: true })
   assert.equal(await subject.execute(), 2)
@@ -209,7 +245,7 @@ test('uncertain reviews summarize only known incomplete estimates without roundi
     'request match model estimate 99.8999% is below the 99.9% cutoff')
   assert.match(reviewFallbackDescription('uncertain', undefined, [...checks,
     { name: 'effects_within_scope', probability: 0.9, reasonCode: 'between_thresholds' }], 'openrouter'),
-  /save scope model estimate 90%.*1 other check is also below/)
+  /effects within scope model estimate 90%.*1 other check is also below/)
   assert.equal(reviewFallbackDescription('uncertain', undefined,
     [{ name: 'private-provider-text', probability: 0.5, reasonCode: 'between_thresholds' }], 'openrouter'),
   'the automatic checks were inconclusive')
@@ -224,7 +260,7 @@ test('uncertain reviews summarize only known incomplete estimates without roundi
   'request match model estimate 99.4999% is below the 99.5% cutoff')
 })
 test('ineligible proposals never call a judge and explain the hard scope boundary', async () => {
-  for (const options of [{ eligible: false }, { toolName: 'delete_memory' }, { toolName: 'unrelated_extension' }]) {
+  for (const options of [{ eligible: false }, { toolName: 'unrelated_extension' }]) {
     const subject = fixture(options); await subject.execute()
     assert.equal(subject.state.calls, 0); assert.equal(subject.state.human, 1)
     assert.match(subject.state.humanRequest.description, /outside Auto review/)
@@ -368,15 +404,15 @@ test('oversized exact evidence stays manual without truncation', async () => {
   const subject = fixture({ text: 'Set a note ' + 'x'.repeat(17_000) })
   await subject.execute(); assert.equal(subject.state.calls, 0); assert.equal(subject.state.human, 1)
 })
-test('per-turn review budget allows only two requests, then manual; new turn resets it', async () => {
+test('per-turn review budget allows routine tool sequences, then manual; new turn resets it', async () => {
   const subject = fixture()
-  for (let index = 0; index < 3; index++) {
+  for (let index = 0; index <= AUTO_REVIEW_MAX_CALLS; index++) {
     subject.proposal.approval.call.id = `call-${index}`
     await subject.execute()
   }
-  assert.equal(subject.state.calls, 2); assert.equal(subject.state.commits, 2); assert.equal(subject.state.human, 1)
+  assert.equal(subject.state.calls, AUTO_REVIEW_MAX_CALLS); assert.equal(subject.state.commits, AUTO_REVIEW_MAX_CALLS); assert.equal(subject.state.human, 1)
   subject.controller.beginTurn(randomUUID(), 'Set a note named color to blue')
-  assert.equal(await subject.execute(), 2); assert.equal(subject.state.calls, 3)
+  assert.equal(await subject.execute(), 2); assert.equal(subject.state.calls, AUTO_REVIEW_MAX_CALLS + 1)
 })
 test('precommit audit failure cannot automatically save and suspends further auto', async () => {
   const subject = fixture({ onAudit() { throw new Error('disk full') } })
@@ -691,7 +727,7 @@ for (const providerId of ['openai', 'openrouter']) {
     assert.equal(subject.state.calls, 1); assert.equal(subject.state.human, 0); assert.equal(subject.state.commits, 1)
     const snapshot = subject.state.requests[0].snapshot
     assert(snapshot.userRequest.approvedScope.tools.includes('fetch_url'))
-    for (const excluded of ['delete_memory', 'run_command', 'mcp_remote', 'list_mcp_resources', 'read_mcp_resource']) {
+    for (const excluded of ['run_command', 'mcp_remote', 'list_mcp_resources', 'read_mcp_resource']) {
       assert(!snapshot.userRequest.approvedScope.tools.includes(excluded))
     }
     assert.equal(snapshot.policyRevision, `${AUTO_REVIEW_POLICY_REVISION}-${providerId}-t${providerId === 'openai' ? 995 : 999}`)

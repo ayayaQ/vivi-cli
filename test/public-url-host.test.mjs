@@ -123,13 +123,26 @@ test('Auto binds exact trusted URL/network effect and records admission separate
   assert(subject.records.every(record => record.actionKind === 'network-admission'))
   assert(!JSON.stringify(subject.records).includes(url)); assert.equal(subject.sends.length, 1)
 })
-for (const config of [{ probability: 0.5 }, { probability: 0.01 }, { reviewFailure: true }]) {
-  test(`Auto uncertainty/rejection/failure falls back to exact human confirmation ${JSON.stringify(config)}`, async t => {
+for (const config of [{ probability: 0.01 }, { reviewFailure: true }]) {
+  test(`Auto rejection or failure falls back to exact human confirmation ${JSON.stringify(config)}`, async t => {
     const subject = await fixture(t, { ...config, auto: true, allow: true })
     assert.equal(resultBody(await subject.host.send(`Read ${url}`)).success, true)
     assert.equal(subject.humans.length, 1); assert(subject.humans[0].description.includes(url)); assert.equal(subject.sends.length, 1)
   })
 }
+test('Auto asks the agent to revise an inconclusive initial fetch before DNS or HTTP', async t => {
+  const subject = await fixture(t, { auto: true, probability: 0.5, allow: true,
+    onGenerate({ input }) {
+      if (input.messages.at(-1).kind === 'tool_result') {
+        assert(input.messages.some(message => message.role === 'system' && message.content.includes('"tool":"fetch_url"')))
+      }
+    } })
+  assert.equal(resultBody(await subject.host.send(`Read ${url}`)).success, false)
+  assert.equal(subject.humans.length, 0)
+  assert.equal(subject.resolves.length, 0)
+  assert.equal(subject.sends.length, 0)
+  assert.equal(subject.records.at(-1).source, 'revision-requested')
+})
 for (const input of ['https://127.0.0.1/', 'https://10.1.2.3/', 'https://localhost/', 'http://example.com/',
   'https://example.com:444/', 'https://user@example.com/', 'https://example.com/?token=ordinary']) {
   test(`hard URL policy veto cannot be approved by a human or judge: ${input}`, async t => {
