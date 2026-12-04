@@ -28,7 +28,10 @@ function fakeIO(choices = [], texts = [], lines = [], secretInputs = []) {
       const selection = choices.shift()
       if (selection === undefined) return
       if (selection?.kind === 'refresh') { assert.equal(options.refresh, true); return selection }
-      const value = selection?.kind === 'selected' ? selection.value : selection
+      const requested = selection?.kind === 'selected' ? selection.value : selection
+      const matches = values.filter(choice => choice.value === requested || choice.value.endsWith(':' + requested))
+      assert.equal(matches.length, 1, 'Expected one matching model for ' + requested)
+      const value = matches[0].value
       assert(values.some(choice => choice.value === value), `Choice ${String(value)} is absent from ${title}`)
       return { kind: 'selected', value, query: selection?.query ?? options.query ?? '' }
     },
@@ -45,12 +48,13 @@ function fakeServices(models = [{ id: 'fake-model' }], { available = false, fail
   const vault = new Map(), loads = [], saves = [], catalogCalls = []
   const credentials = { async status() { return { available, label: 'Fake secure vault', detail: 'No secure vault available' } },
     async load(provider) { loads.push(provider); return vault.get(provider) },
-    async save(provider, key) { saves.push({ provider, key }); if (failSave) throw new Error('Storage unavailable'); vault.set(provider, key) } }
+    async save(provider, key) { saves.push({ provider, key }); if (failSave) throw new Error('Storage unavailable'); vault.set(provider, key) },
+    async delete(provider) { vault.delete(provider) } }
   const catalog = { async list(provider, key, signal, refresh) {
     catalogCalls.push({ provider, key, refresh }); assert(!signal?.aborted)
     return { models: parseModelCatalog(provider, { data: models }).map(model => ({ ...model, conversation: 'supported' })), state: 'fresh' }
   } }
-  return { credentials, catalog, vault, loads, saves, catalogCalls }
+  return { credentials, catalog, chatgptAuth: { async listAccounts() { return [] }, async close() {} }, vault, loads, saves, catalogCalls }
 }
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-setup-application-'))
@@ -61,18 +65,18 @@ const base = { ...DEFAULT_PREFERENCES, model: 'saved-model' }
 async function run(directory, io, services, providerFactory = defaultFactory, args = [], env = {}) {
   return main(['--no-workspace', ...args], { VIVI_SESSION_DIR: directory, ...env }, { tuiIO: io, providerFactory, ...services })
 }
-test('first launch offers minimal provider setup and cancellation retains a fresh composer without provider calls or saved state', async t => {
+test('first launch leaves a fresh composer without provider calls or saved state', async t => {
   const directory = await fixture(t), io = fakeIO([], [], ['Hello', '/exit']), services = fakeServices()
   let calls = 0
   assert.equal(await run(directory, io, services, () => { calls++; return defaultFactory() }), 0)
-  assert.equal(calls, 0); assert.deepEqual(io.choices.map(choice => choice.title), ['Provider']); assert.equal(services.loads.length, 0)
-  assert.match(io.output, /\/provider/); assert(!io.output.includes('Welcome'))
+  assert.equal(calls, 0); assert.deepEqual(io.choices.map(choice => choice.title), []); assert.equal(services.loads.length, 0)
+  assert.match(io.output, /\/login/); assert(!io.output.includes('Welcome'))
   assert.equal(io.sessions[0].history.length, 0); assert.deepEqual(await readdir(directory), [])
 })
-test('slash provider setup masks and securely saves keys, model picker selects without manual names', async t => {
+test('slash login masks and securely saves keys, then models selects without manual names', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }], { available: true })
   const key = 'fake-key-only-no-network'
-  const io = fakeIO([undefined, 'openai', 'save', 'gpt-5.1'], [], ['/provider', 'Hello', '/exit'], [key])
+  const io = fakeIO(['openai', 'gpt-5.1'], [], ['/login', '/models', 'Hello', '/exit'], [key])
   let turns = 0
   assert.equal(await run(directory, io, services, (session, options, env) => {
     assert.equal(session.model, 'gpt-5.1'); assert.equal(env.OPENAI_API_KEY, key); assert.equal(options.enableTools, true)
@@ -96,24 +100,25 @@ test('slash provider setup masks and securely saves keys, model picker selects w
   assert.equal(next.choices.length, 0); assert.notEqual(next.sessions.at(-1).id, session.id)
   assert.deepEqual(next.sessions.at(-1).history.map(m => m.content), ['Again', 'Done'])
 })
-test('unavailable storage explicitly offers this-launch only and never writes plaintext credentials', async t => {
+test('unavailable storage declines login before masked input', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'vendor/chat', supported_parameters: [] }])
-  const io = fakeIO([undefined, 'openrouter', 'temporary', 'vendor/chat'], [], ['/provider', '/exit'], ['fake-router-key'])
+  delete services.chatgptAuth
+  const io = fakeIO(['openrouter'], [], ['/login', '/models', '/exit'], ['fake-router-key'])
   assert.equal(await run(directory, io, services), 0)
-  assert.equal(services.saves.length, 0); assert.match(io.output, /this launch only/)
-  assert.match(io.choices.find(c => c.title === 'API key storage').values[0].description, /No plaintext fallback/)
-  assert.equal(JSON.parse(await readFile(join(directory, 'preferences.json'))).enableTools, false)
+  assert.equal(services.saves.length, 0); assert.match(io.output, /Secure credential storage is unavailable/)
+  assert.equal(io.secretTitles.length, 0); assert.equal(services.catalogCalls.length, 0)
+  assert.deepEqual(await readdir(directory), [])
 })
-test('failed secure save requires an explicit temporary fallback and cancel retains no provider settings', async t => {
+test('failed secure save leaves no active credential or provider settings', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'fake-model' }], { available: true, failSave: true })
-  const io = fakeIO([undefined, 'openai', 'save', false], [], ['/provider', '/exit'], ['fake-key'])
+  const io = fakeIO(['openai'], [], ['/login', '/models', '/exit'], ['fake-key'])
   assert.equal(await run(directory, io, services), 0)
   assert.equal(services.catalogCalls.length, 0); assert.equal(services.saves.length, 1)
   assert.deepEqual(await readdir(directory), []); assert(!io.output.includes('fake-key'))
 })
 test('cancelled provider/key/model/effort flows retain clean input and no unintended provider calls', async t => {
-  for (const choices of [[undefined], ['openai', undefined], ['openai', 'temporary', undefined]]) {
-    const directory = await fixture(t), services = fakeServices(), io = fakeIO([undefined, ...choices], [], ['/provider', '/exit'], choices.length === 3 ? ['fake-key'] : [])
+  for (const choices of [[undefined], ['openai']]) {
+    const directory = await fixture(t), services = fakeServices([], { available: true }), io = fakeIO(choices, [], ['/login', '/exit'])
     let calls = 0
     assert.equal(await run(directory, io, services, () => { calls++; return defaultFactory() }), 0)
     assert.equal(calls, 0); assert.equal(services.saves.length, 0)
@@ -123,12 +128,13 @@ test('cancelled provider/key/model/effort flows retain clean input and no uninte
 test('environment key precedes saved key and is never copied to credential storage', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }], { available: true })
   services.vault.set('openai', 'fake-vault-key')
-  const io = fakeIO([undefined, 'openai', 'current', 'gpt-5.1'], [], ['/provider', '/exit'])
+  const io = fakeIO(['gpt-5.1'], [], ['/models', '/exit'])
   assert.equal(await run(directory, io, services, (_s, _o, env) => { assert.equal(env.OPENAI_API_KEY, 'fake-environment-key'); return defaultFactory() }, [], { OPENAI_API_KEY: 'fake-environment-key' }), 0)
-  assert.equal(services.loads.length, 0); assert.equal(services.saves.length, 0)
+  assert(!services.loads.includes('openai')); assert.equal(services.saves.length, 0)
 })
 test('model switch auto-resolves capabilities, resets incompatible effort and starts fresh with old session resumable', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }, { id: 'future-unknown' }])
+  services.vault.set('openai', 'offline-picker-key')
   await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1', reasoning: 'high', reasoningCapabilities: ['none', 'low', 'medium', 'high'], enableTools: true })
   const io = fakeIO(['future-unknown'], [], ['First', '/models', 'Second', '/exit']), seen = []
   assert.equal(await run(directory, io, services, (session, options) => { seen.push([session.model, session.reasoning, options.enableTools]); return defaultFactory() }), 0)
@@ -136,6 +142,81 @@ test('model switch auto-resolves capabilities, resets incompatible effort and st
   const actual = io.sessions.filter(s => s.history.length === 2)
   assert.notEqual(actual[0].id, actual[1].id); assert.equal((await new FileSessionStore(directory).load(actual[0].id)).history[0].content, 'First')
   assert.match(io.output, /capabilities are unknown/)
+})
+test('unified model picker distinguishes duplicate IDs, refreshes available providers and tolerates provider failures', async t => {
+  const directory = await fixture(t)
+  const services = fakeServices([{ id: 'gpt-5.1' }])
+  services.vault.set('openai', 'offline-openai-key')
+  services.vault.set('deepseek', 'offline-deepseek-key')
+  const originalList = services.catalog.list
+  services.catalog.list = async (provider, key, signal, refresh) => {
+    if (provider === 'deepseek') throw new Error('Fixture catalog offline')
+    return originalList(provider, key, signal, refresh)
+  }
+  await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1', reasoning: 'high', reasoningCapabilities: ['high'] })
+  const io = fakeIO([{ kind: 'refresh', query: 'openrouter gpt 5.1' }, 'openrouter:gpt-5.1'], [], ['/models', 'Hi', '/exit'])
+  const sessions = []
+  assert.equal(await run(directory, io, services, (session, _options, env) => {
+    sessions.push(session)
+    if (session.provider === 'openrouter') assert.equal(env.OPENROUTER_API_KEY, 'offline-router-key')
+    return defaultFactory()
+  }, [], { OPENROUTER_API_KEY: 'offline-router-key' }), 0)
+  const rows = io.searches[1].values
+  assert.deepEqual(rows.map(row => row.value), ['openai:gpt-5.1', 'openrouter:gpt-5.1'])
+  assert.match(rows[0].description, /^OpenAI ·/)
+  assert.match(rows[1].description, /^OpenRouter ·/)
+  assert.equal(io.searches[1].options.query, 'openrouter gpt 5.1')
+  assert.deepEqual(services.catalogCalls.map(({ provider, refresh }) => [provider, refresh]),
+    [['openai', false], ['openrouter', false], ['openai', true], ['openrouter', true]])
+  assert.match(io.output, /DeepSeek · Fixture catalog offline/)
+  assert.deepEqual(sessions.map(({ provider, model, reasoning }) => [provider, model, reasoning]),
+    [['openai', 'gpt-5.1', 'high'], ['openrouter', 'gpt-5.1', 'default']])
+  assert.notEqual(sessions[0].id, sessions[1].id)
+  assert.equal(io.results.length, 1)
+})
+
+test('logout removes one credential and blocks its active host while keeping other models selectable', async t => {
+  const directory = await fixture(t)
+  const services = fakeServices([{ id: 'gpt-5.1' }])
+  services.vault.set('openai', 'offline-vault-key')
+  services.vault.set('openrouter', 'offline-router-key')
+  services.vault.set('deepseek-web', 'offline-web-key')
+  const io = fakeIO(['openai', 'openrouter:gpt-5.1'], [],
+    ['Before', '/logout', 'Blocked', '/new', '/models', 'After', '/exit'])
+  const used = []
+  await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1' })
+  assert.equal(await run(directory, io, services, session => ({
+    async generate() { used.push(session); return answer('Done') }
+  }), [], { OPENAI_API_KEY: 'offline-env-key' }), 0)
+  assert.deepEqual([...services.vault.keys()], ['openrouter', 'deepseek-web'])
+  assert.deepEqual(used.map(session => session.provider), ['openai', 'openrouter'])
+  assert.match(io.output, /Remove OPENAI_API_KEY from your environment/)
+  assert.match(io.output, /before sending another message/)
+  assert.deepEqual(services.catalogCalls.map(call => call.provider), ['openrouter'])
+  assert.deepEqual((await new FileSessionStore(directory).load(used[0].id)).history.map(message => message.content), ['Before', 'Done'])
+  const next = fakeIO([undefined], [], ['/models', '/exit'])
+  assert.equal(await run(directory, next, services), 0)
+  assert.deepEqual(next.searches[0].values.map(row => row.value), ['openrouter:gpt-5.1'])
+})
+
+test('unsuccessful vault deletion blocks the credential for this launch and can be retried', async t => {
+  const directory = await fixture(t)
+  const services = fakeServices()
+  services.vault.set('openai', 'offline-retry-key')
+  const remove = services.credentials.delete
+  let attempts = 0
+  services.credentials.delete = async provider => {
+    if (++attempts === 1) throw new Error('Fixture vault locked')
+    await remove(provider)
+  }
+  const io = fakeIO(['openai', 'openai'], [], ['/logout', '/models', '/logout', '/exit'])
+  assert.equal(await run(directory, io, services, defaultFactory, [], { OPENAI_API_KEY: 'offline-environment-key' }), 0)
+  assert.match(io.output, /OpenAI signed out for this launch\.\nRemove OPENAI_API_KEY from your environment[^\n]*\nSaved API key removal could not be verified/)
+  assert.match(io.output, /Fixture vault locked/)
+  assert.match(io.output, /No API key remains in OS credential storage/)
+  assert.equal(io.searches.length, 0)
+  assert.equal(attempts, 2)
+  assert.equal(services.vault.has('openai'), false)
 })
 test('effort picker offers exact supported levels and leaves defaults unchanged on cancellation', async () => {
   const io = fakeIO(['high'])
@@ -147,6 +228,7 @@ test('effort picker offers exact supported levels and leaves defaults unchanged 
 test('catalog failure keeps saved selection explicit and downgrades unknown capabilities safely', async t => {
   const directory = await fixture(t), services = fakeServices()
   services.catalog.list = async () => { throw new Error('Catalog offline') }
+  services.vault.set('openai', 'offline-picker-key')
   await new PreferenceStore(directory).save({ ...base, enableTools: true })
   const io = fakeIO([true], [], ['/models', '/exit']), seen = []
   assert.equal(await run(directory, io, services, (_s, options) => { seen.push(options.enableTools); return defaultFactory() }), 0)
@@ -154,24 +236,25 @@ test('catalog failure keeps saved selection explicit and downgrades unknown capa
 })
 test('live model picker gets the full catalog and retains the query across explicit refresh', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'alpha' }, { id: 'beta' }])
-  const io = fakeIO([undefined, { kind: 'refresh', query: 'OPENAI bet' }, 'beta'], [], ['/models', '/exit'])
+  const io = fakeIO([{ kind: 'refresh', query: 'OPENAI bet' }, 'beta'], [], ['/models', '/exit'])
   assert.equal(await run(directory, io, services, defaultFactory, [], { OPENAI_API_KEY: 'fake' }), 0)
   assert.equal(services.catalogCalls.length, 2); assert.equal(services.catalogCalls[1].refresh, true)
   assert.equal(JSON.parse(await readFile(join(directory, 'preferences.json'))).model, 'beta')
   assert.equal(io.searches.length, 2)
   assert.deepEqual(io.searches[1].options, { query: 'OPENAI bet', initialIndex: 0, refresh: true })
-  assert.deepEqual(io.searches[1].values.map(choice => choice.value), ['alpha', 'beta'])
-  assert.deepEqual(io.searches[1].values[1].searchTerms, ['beta', 'openai'])
+  assert.deepEqual(io.searches[1].values.map(choice => choice.value), ['openai:alpha', 'openai:beta'])
+  assert.deepEqual(io.searches[1].values[1].searchTerms, ['beta', 'beta', 'OpenAI', 'openai'])
 })
 test('model picker reaches saved and selected IDs beyond the old 250-row cutoff without sentinel collisions', async t => {
   const directory = await fixture(t)
   const ids = ['__refresh', '__search', ...Array.from({ length: 2000 }, (_, index) => `vendor/model-${String(index).padStart(4, '0')}`)]
   const services = fakeServices(ids.map(id => ({ id })))
+  services.vault.set('openrouter', 'offline-picker-key')
   await new PreferenceStore(directory).save({ ...base, provider: 'openrouter', model: ids.at(-1) })
   const io = fakeIO(['__refresh'], [], ['/models', '/exit'])
   assert.equal(await run(directory, io, services), 0)
   assert.equal(io.searches[0].values.length, 2002)
-  assert.equal(io.searches[0].values[io.searches[0].options.initialIndex].value, ids.at(-1))
+  assert.equal(io.searches[0].values[io.searches[0].options.initialIndex].value, 'openrouter:' + ids.at(-1))
   // Saved OpenRouter selections verify capabilities at startup, then /models loads its picker.
   assert.equal(services.catalogCalls.length, 2)
   assert.equal(JSON.parse(await readFile(join(directory, 'preferences.json'))).model, '__refresh')
@@ -191,8 +274,9 @@ test('session-note default changes independently and applies only to new convers
 })
 test('every former settings-wizard field is independently reachable from Menu', async t => {
   const routes = [
-    { action: '/provider', title: 'Provider' },
-    { action: '/models', title: 'Models · openai · fresh' },
+    { action: '/login', title: 'Log in to a provider' },
+    { action: '/logout', title: 'Log out of a provider' },
+    { action: '/models', title: 'Models · all available providers' },
     { action: '/effort', title: 'Reasoning effort · gpt-5.1' },
     { action: '/notes', title: 'Session notes · new-conversation default' },
     { action: '/memories', title: 'Persistent memories · disabled for this launch',
@@ -200,6 +284,7 @@ test('every former settings-wizard field is independently reachable from Menu', 
   ]
   for (const route of routes) {
     const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }])
+    services.vault.set('openai', 'offline-picker-key')
     await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1' })
     const before = await readFile(join(directory, 'preferences.json'), 'utf8')
     const io = fakeIO([route.action, ...(route.rest ?? [undefined])], [], ['/menu', '/exit'])
@@ -246,7 +331,7 @@ test('note and memory-default picker cancellation preserves every saved preferen
 test('session-note default survives later effort, model and provider changes without borrowing the active default', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }, { id: 'gpt-5' }])
   await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1', enableTools: true, stream: false, maxRounds: 7 })
-  const io = fakeIO([false, 'high', 'gpt-5', 'openai', 'current', 'gpt-5.1'], [], ['/notes', '/effort', '/models', '/provider', '/exit']), seen = []
+  const io = fakeIO([false, 'high', 'gpt-5', 'gpt-5.1'], [], ['/notes', '/effort', '/models', '/models', '/exit']), seen = []
   assert.equal(await run(directory, io, services, (session, options) => {
     seen.push([session.model, options.enableNotes]); return defaultFactory()
   }, [], { OPENAI_API_KEY: 'fake-key' }), 0)
@@ -258,15 +343,15 @@ test('session-note default survives later effort, model and provider changes wit
 
 test('session-note and memory defaults remain configurable before selecting a model', async t => {
   const directory = await fixture(t), services = fakeServices()
-  const io = fakeIO([undefined, false, 'default', true, 'back'], [], ['/notes', '/memories', '/exit'])
+  const io = fakeIO([false, 'default', true, 'back'], [], ['/notes', '/memories', '/exit'])
   assert.equal(await run(directory, io, services, () => { throw new Error('No model selected') }), 0)
   const saved = await new PreferenceStore(directory).load()
   assert.deepEqual(saved, { ...DEFAULT_PREFERENCES, enableNotes: false, enableMemory: true })
   assert.equal(services.catalogCalls.length, 0)
-  assert.deepEqual(io.choices.map(choice => choice.title), ['Provider', 'Session notes · new-conversation default',
+  assert.deepEqual(io.choices.map(choice => choice.title), ['Session notes · new-conversation default',
     'Persistent memories · disabled for this launch', 'Persistent memory default · future launches',
     'Persistent memories · disabled for this launch'])
-  assert.match(io.choices[3].values.find(choice => choice.value === true).description, /plaintext.*selected provider/s)
+  assert.match(io.choices[2].values.find(choice => choice.value === true).description, /plaintext.*selected provider/s)
 })
 
 test('resume preserves original model, acquires lease before capability confirmation and releases after decline', async t => {
@@ -284,8 +369,8 @@ test('resume preserves original model, acquires lease before capability confirma
   await (await store.acquire(saved.id))()
 })
 test('newly entered keys redact provider errors and are refused in prompts or settings', async t => {
-  const directory = await fixture(t), services = fakeServices(), key = 'fake-new-protected-key'
-  const io = fakeIO([undefined, 'openai', 'temporary', 'fake-model'], [], ['/provider', '/exit'], [key])
+  const directory = await fixture(t), services = fakeServices([{ id: 'fake-model' }], { available: true }), key = 'fake-new-protected-key'
+  const io = fakeIO(['openai', 'fake-model'], [], ['/login', '/models', '/exit'], [key])
   assert.equal(await run(directory, io, services, () => { throw new Error(`Failure ${key}`) }), 0)
   assert.match(io.output, /Failure \[REDACTED\]/); assert(!io.output.includes(key))
   assert(!(await readdir(directory)).some(file => file.endsWith('.lock')))
@@ -316,10 +401,10 @@ test('TUI runtime guard rejects absent or old Bun without loading native modules
   for (const version of ['1.3.0', '1.4.2', '2.0.0']) assert.equal(supportsBunTui(version), true)
 })
 
-test('cancelled provider/model change preserves the current conversation and existing defaults', async t => {
-  const directory = await fixture(t), services = fakeServices([{ id: 'vendor/router' }])
+test('logging in to another provider and cancelling model selection preserves the active conversation', async t => {
+  const directory = await fixture(t), services = fakeServices([{ id: 'vendor/router' }], { available: true })
   await new PreferenceStore(directory).save(base)
-  const io = fakeIO(['openrouter', 'temporary', undefined], [], ['/provider', 'Still original', '/exit'], ['fake-new-router-key'])
+  const io = fakeIO(['openrouter', undefined], [], ['/login', '/models', 'Still original', '/exit'], ['fake-new-router-key'])
   const used = []
   assert.equal(await run(directory, io, services, session => ({ generate: async () => { used.push(session.provider); return answer('Original') } })), 0)
   assert.deepEqual(used, ['openai'])
@@ -352,13 +437,13 @@ test('authenticated catalog refresh denial exits picker without offering the pre
   assert.equal((await new PreferenceStore(directory).load()).model, 'saved-model')
 })
 
-test('effort/model/provider pickers scope to the resumed current model', async t => {
+test('effort and model pickers preselect the resumed current model', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5' }, { id: 'gpt-5.1' }])
   await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.1' })
   const store = new FileSessionStore(directory)
   const resumed = newSession({ provider: 'openai', model: 'gpt-5', reasoning: 'default' })
   await store.save(resumed)
-  const io = fakeIO(['high', 'gpt-5', 'openai', 'current', undefined], [], ['/effort', '/models', '/provider', '/exit']), models = []
+  const io = fakeIO(['high', 'gpt-5'], [], ['/effort', '/models', '/exit']), models = []
   assert.equal(await run(directory, io, services, (session, options) => {
     models.push(session.model)
     assert.deepEqual(options.reasoningCapabilities, ['minimal', 'low', 'medium', 'high'])
@@ -367,19 +452,20 @@ test('effort/model/provider pickers scope to the resumed current model', async t
   assert.equal(io.choices[0].title, 'Reasoning effort · gpt-5')
   assert.deepEqual(io.choices[0].values.map(v => v.value), ['default', 'minimal', 'low', 'medium', 'high'])
   assert.deepEqual(models, ['gpt-5', 'gpt-5', 'gpt-5'])
-  assert.equal(io.choices.find(c => c.title.startsWith('Models ·')).values.findIndex(v => v.value === 'gpt-5'), io.choices.find(c => c.title.startsWith('Models ·')).initial)
+  assert.equal(io.choices.find(c => c.title.startsWith('Models ·')).values.findIndex(v => v.value === 'openai:gpt-5'), io.choices.find(c => c.title.startsWith('Models ·')).initial)
   assert.equal((await store.load(resumed.id)).reasoning, 'default')
 })
 
 test('unknown conversation eligibility requires a separate explicit choice and picker cancellation is safe', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'future-text-model' }])
+  services.vault.set('openai', 'offline-picker-key')
   services.catalog.list = async provider => ({ state: 'fresh', models: parseModelCatalog(provider, { data: [{ id: 'future-text-model' }] }) })
-  const io = fakeIO([undefined, 'future-text-model', undefined, 'future-text-model', true], [], ['/models', '/exit'])
+  const io = fakeIO(['future-text-model', false, 'future-text-model', true], [], ['/models', '/exit'])
   let calls = 0
   assert.equal(await run(directory, io, services, (session, options) => { calls++; assert.equal(session.model, 'future-text-model'); assert.equal(options.enableTools, false); return defaultFactory() }), 0)
   assert.equal(calls, 1)
   assert.equal(io.choices.filter(c => c.title.startsWith('Text conversation compatibility')).length, 2)
-  assert.match(io.choices.find(c => c.title.startsWith('Text conversation compatibility')).values[1].description, /Requests may fail/)
+  assert.match(io.choices.find(c => c.title.startsWith('Text conversation compatibility')).values[1].description, /Requests to OpenAI may fail/)
 })
 test('known nonconversation saved or explicit interactive models never construct a Responses provider', async t => {
   const directory = await fixture(t), services = fakeServices(), io = fakeIO([], [], ['/exit'])
@@ -392,16 +478,17 @@ test('known nonconversation saved or explicit interactive models never construct
 test('a post-write verification failure is disclosed as uncertain storage, never proof the vault is empty', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }], { available: true })
   services.credentials.save = async (provider, key) => { services.vault.set(provider, key); throw new Error('Read-back could not be verified') }
-  const io = fakeIO([undefined, 'openai', 'save', false], [], ['/provider', '/exit'], ['fake-key-written-before-verification'])
+  const io = fakeIO(['openai'], [], ['/login', '/exit'], ['fake-key-written-before-verification'])
   assert.equal(await run(directory, io, services), 0)
   assert.equal(services.vault.get('openai'), 'fake-key-written-before-verification')
-  const uncertain = io.choices.find(c => c.title === 'Key storage could not be verified')
-  assert(uncertain); assert(uncertain.values.every(choice => choice.description.includes('may already contain')))
+  assert.match(io.output, /API key could not be verified/)
+  assert.equal(io.choices.length, 1)
   assert(!io.output.includes('Key was not saved')); assert.equal(services.catalogCalls.length, 0)
 })
 
 test('nonstreaming model capability stays effective-only when effort and model changes preserve user stream preference', async t => {
   const directory = await fixture(t), services = fakeServices([{ id: 'gpt-5.1' }]), seen = []
+  services.vault.set('openai', 'offline-picker-key')
   await new PreferenceStore(directory).save({ ...base, model: 'gpt-5.5-pro', stream: true })
   const io = fakeIO(['high', 'gpt-5.1'], [], ['/effort', '/models', '/exit'])
   assert.equal(await run(directory, io, services, (session, options) => { seen.push([session.model, options.stream]); return defaultFactory() }), 0)
@@ -424,9 +511,9 @@ test('optional OpenRouter token-budget reasoning offers explicit disable and pre
   const directory = await fixture(t)
   const services = fakeServices([{ id: 'vendor/budget-only', supported_parameters: ['reasoning'],
     architecture: { input_modalities: ['text'], output_modalities: ['text'] },
-    reasoning: { mandatory: false, supports_max_tokens: true } }])
-  const io = fakeIO([undefined, 'openrouter', 'temporary', 'vendor/budget-only', 'none'], [],
-    ['/provider', '/effort', 'Hello', '/exit'], ['fake-budget-key'])
+    reasoning: { mandatory: false, supports_max_tokens: true } }], { available: true })
+  const io = fakeIO(['openrouter', 'vendor/budget-only', 'none'], [],
+    ['/login', '/models', '/effort', 'Hello', '/exit'], ['fake-budget-key'])
   const seen = []
   assert.equal(await run(directory, io, services, (session, options) => {
     seen.push(session.reasoning)
@@ -513,8 +600,8 @@ test('app-wide memory opt-in survives new, model, other-provider resume and prov
   const original = newSession({ provider: 'openrouter', model: 'original-other-model' })
   original.history = [{ kind: 'message', role: 'user', content: 'Earlier conversation' }]
   await new FileSessionStore(directory).save(original)
-  const io = fakeIO(['gpt-5', original.id, 'openrouter', 'current', 'gpt-5'], [],
-    ['First', '/new', 'Second', '/models', 'Third', '/resume', 'Fourth', '/provider', 'Fifth', '/exit'])
+  const io = fakeIO(['openai:gpt-5', original.id, 'openrouter:gpt-5'], [],
+    ['First', '/new', 'Second', '/models', 'Third', '/resume', 'Fourth', '/models', 'Fifth', '/exit'])
   const launches = []
   assert.equal(await run(directory, io, services, (session, options) => {
     launches.push([session.provider, session.model, options.enableMemory])
@@ -588,7 +675,7 @@ test('TUI manager repeats reviewed actions, refreshes stale revisions, and Back/
 })
 
 test('memory can be enabled or disabled before model setup without reading or creating its store', async t => {
-  const directory = await fixture(t), io = fakeIO([undefined, 'on', 'off', 'back'], [], ['/memories', '/exit'])
+  const directory = await fixture(t), io = fakeIO(['on', 'off', 'back'], [], ['/memories', '/exit'])
   let calls = 0
   assert.equal(await run(directory, io, fakeServices(), () => { calls++; return defaultFactory() }), 0)
   assert.equal(calls, 0); assert.deepEqual(await readdir(directory), [])
@@ -667,6 +754,7 @@ test('unknown saved and resumed models omit tools without a current declaration 
 
 test('verified unsupported tool metadata overrides an explicit launch declaration without disabling memory context', async t => {
   const directory = await fixture(t), services = fakeServices()
+  services.vault.set('openai', 'offline-picker-key')
   await new PreferenceStore(directory).save({ ...base, enableTools: true, enableMemory: true })
   await seedMemory(directory)
   services.catalog.list = async () => ({ state: 'fresh', models: [{ ...unknownModel(base.model), conversation: 'supported', tools: 'unsupported' }] })

@@ -70,6 +70,11 @@ public static class ViviNativeCredentials {
   [return: MarshalAs(UnmanagedType.Bool)]
   private static extern bool CredRead(string target, uint type, uint flags, out IntPtr credential);
 
+  [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool CredDelete(string target, uint type, uint flags);
+
   [DllImport("advapi32.dll", EntryPoint = "CredFree", ExactSpelling = true)]
   [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
   private static extern void CredFree(IntPtr credential);
@@ -156,6 +161,9 @@ public static class ViviNativeCredentials {
           !System.Text.RegularExpressions.Regex.IsMatch(provider, "^mcp-oauth-key-v1-[0-9a-f]{64}$")) return 2;
       string target = "vivi-cli/" + provider;
       if (operation == "load" && second + 1 == length) return Load(target);
+      if (operation == "delete" && second + 1 == length) {
+        return CredDelete(target, Generic, 0) ? 0 : Marshal.GetLastWin32Error() == 1168 ? Missing : 2;
+      }
       if (operation == "save") return Save(target, input, second + 1, length - second - 1);
       return 2;
     } catch {
@@ -173,7 +181,7 @@ public static class ViviNativeCredentials {
 }`
 
 function windowsCredentialCommand(
-  operation: 'status' | 'load' | 'save',
+  operation: 'status' | 'load' | 'save' | 'delete',
   provider?: NativeCredentialSlot,
   key?: string,
 ): CredentialCommand {
@@ -202,6 +210,7 @@ export interface CredentialStore {
   status(): Promise<CredentialStoreStatus>
   load(provider: CredentialProviderName): Promise<string | undefined>
   save(provider: CredentialProviderName, key: string): Promise<void>
+  delete(provider: CredentialProviderName): Promise<void>
 }
 
 /** Provider-independent syntax checks, not authentication or a provider-specific prefix check. */
@@ -510,6 +519,41 @@ export class NativeCredentialStore implements CredentialStore {
       throw new Error(
         'Unable to save to OS credential storage. Use the API key for this session only.',
       )
+    }
+  }
+
+  async delete(provider: CredentialProviderName): Promise<void> {
+    checkProvider(provider)
+    if (!this.supported) throw new Error('Secure credential storage is unavailable')
+    try {
+      const result = await this.run(
+        this.platform === 'darwin'
+          ? {
+              command: '/usr/bin/security',
+              args: ['delete-generic-password', '-s', service, '-a', provider],
+              captureStdout: false,
+            }
+          : this.platform === 'win32'
+            ? windowsCredentialCommand('delete', provider)
+            : {
+                command: 'secret-tool',
+                args: ['clear', 'application', service, 'provider', provider],
+                captureStdout: false,
+              },
+      )
+      // macOS emits a diagnostic for a missing item. Windows and libsecret return it silently.
+      const missing =
+        (this.platform === 'darwin' && result.exitCode === 44) ||
+        (!result.stderrPresent &&
+          ((this.platform === 'win32' && result.exitCode === 3) ||
+            (this.platform === 'linux' && result.exitCode === 1)))
+      if (
+        (!missing && (result.exitCode !== 0 || result.stderrPresent)) ||
+        (await this.loadSlot(provider)) !== undefined
+      )
+        throw new Error('Credential removal could not be verified')
+    } catch {
+      throw new Error('Unable to remove the API key from OS credential storage')
     }
   }
 

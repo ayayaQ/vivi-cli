@@ -293,8 +293,8 @@ test('fatal native failure exits nonzero and prints a redacted error after termi
   process.stderr.write = ((chunk: string | Uint8Array) => { errors += chunk.toString(); return true }) as typeof process.stderr.write
   try {
     const running = main([], { VIVI_SESSION_DIR: directory, OPENAI_API_KEY: 'known-secret' }, { tuiIO: io,
-      credentials: { status: async () => ({ available: false, label: 'Fake vault' }), load: async () => undefined, save: async () => { throw new Error('Fake storage unavailable') } }, providerFactory: () => { throw new Error('A failed automatic setup must never construct a provider') } })
-    await setup.waitForFrame(frame => frame.includes('Provider') && frame.includes('OpenAI'))
+      credentials: { status: async () => ({ available: false, label: 'Fake vault' }), load: async () => undefined, save: async () => { throw new Error('Fake storage unavailable') } }, providerFactory: () => { throw new Error('An unconfigured launch must never construct a provider') } })
+    await setup.waitForFrame(frame => frame.includes('What would you like to work on?'))
     setup.renderer.emit(CliRenderEvents.RENDER_ERROR, { error: new Error('\x1b[31mSynthetic known-secret failure\x1b[0m') })
     expect(await running).toBe(1)
     expect(setup.renderer.isDestroyed).toBe(true)
@@ -331,8 +331,6 @@ for (const oneShot of [false, true]) {
           providerFactory: () => ({ generate: async () => { calls++; return { content: 'Fake completed response', toolCalls: [] } } })
         })
       if (!oneShot) {
-        await setup.waitForFrame(frame => frame.includes('Provider') && frame.includes('OpenAI'))
-        setup.mockInput.pressEscape()
         await ready(state => state.kind === 'composer')
         await setup.mockInput.typeText('/exit')
         setup.mockInput.pressEnter()
@@ -480,7 +478,7 @@ test('one-shot native user cancellation remains status 130 without a fatal diagn
   } finally { process.stderr.write = originalWrite; io.close(); setup.renderer.destroy(); await rm(directory, { recursive: true, force: true }) }
 })
 
-test('native fresh startup selects provider/model directly and skips broader settings dialogs', async () => {
+test('native fresh startup lets an environment key open the model picker directly', async () => {
   const { parseModelCatalog } = await import('../src/providers/models.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-native-automatic-setup-'))
   const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true,
@@ -494,7 +492,7 @@ test('native fresh startup selects provider/model directly and skips broader set
       tuiIO: io,
       credentials: { status: async () => ({ available: false, label: 'Offline vault' }),
         load: async () => { throw new Error('Environment key must take precedence') },
-        save: async () => { throw new Error('Automatic setup must not save an environment key') } },
+        save: async () => { throw new Error('Model selection must not save an environment key') } },
       catalog: { list: async provider => {
         catalogs++
         return { state: 'fresh', models: parseModelCatalog(provider, { data: [{ id: 'gpt-5.1' }] }) }
@@ -503,25 +501,26 @@ test('native fresh startup selects provider/model directly and skips broader set
         expect(options.enableNotes).toBe(true); expect(options.enableMemory).toBe(false)
         return { generate: async input => {
           turns++; expect(input.tools.some(tool => tool.name === 'note_set')).toBe(true)
-          return { content: 'Automatic setup ready', toolCalls: [] }
+          return { content: 'Model selection ready', toolCalls: [] }
         } }
       }
     })
-    await setup.waitForFrame(frame => frame.includes('Provider') && frame.includes('OpenAI'))
-    await modalInputReady(setup, 'Provider')
-    setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('Use current key'))
-    await modalInputReady(setup)
-    setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('Models · openai') && frame.includes('gpt-5.1'))
-    await modalInputReady(setup)
-    setup.mockInput.pressEnter()
     await ready(state => state.kind === 'composer')
+    await setup.waitForFrame(frame => frame.includes('What would you like to work on?'))
+    expect(catalogs).toBe(0)
+    await setup.mockInput.typeText('/models')
+    setup.mockInput.pressEnter()
+    await controlInputReady(io, setup)
+    expect(setup.captureCharFrame()).toContain('Models · all available providers')
+    expect(setup.captureCharFrame()).toContain('gpt-5.1')
+    const afterModel = ready.nextComposer()
+    setup.mockInput.pressEnter()
+    await afterModel
     await setup.waitForFrame(frame => frame.includes('openai · gpt-5.1') && frame.includes('/ menu'))
     expect((setup.renderer.root.findDescendantById('vivi-composer') as TextareaRenderable).plainText).toBe('')
     const afterSend = ready.nextComposer()
     await setup.mockInput.typeText('Hello'); setup.mockInput.pressEnter(); await afterSend
-    await setup.waitForFrame(frame => frame.includes('Automatic setup ready'))
+    await setup.waitForFrame(frame => frame.includes('Model selection ready'))
     expect(catalogs).toBe(1); expect(turns).toBe(1)
     expect(setup.captureCharFrame()).not.toContain('offline-native-key')
     await setup.mockInput.typeText('/exit'); setup.mockInput.pressEnter()
@@ -532,7 +531,7 @@ test('native fresh startup selects provider/model directly and skips broader set
   } finally { io.close(); await running; setup.renderer.destroy(); await rm(directory, { recursive: true, force: true }) }
 }, 10000)
 
-test('native automatic setup cancels cleanly and slash setup saves a masked key through repeated picker flows', async () => {
+test('native login cancels cleanly and saves a masked key before model selection', async () => {
   const { parseModelCatalog } = await import('../src/providers/models.js')
   const directory = await mkdtemp(join(tmpdir(), 'vivi-native-provider-'))
   const setup = await createTestRenderer({ width: 100, height: 32, kittyKeyboard: true,
@@ -561,36 +560,37 @@ test('native automatic setup cancels cleanly and slash setup saves a masked key 
         } }
       }
     })
-    await setup.waitForFrame(frame => frame.includes('Provider') && frame.includes('OpenAI'))
-    setup.mockInput.pressEscape()
     await ready(state => state.kind === 'composer')
-    await setup.waitForFrame(frame => frame.includes('What would you like to work on?') && !frame.includes('Responses API'))
+    await setup.waitForFrame(frame => frame.includes('What would you like to work on?'))
     expect((setup.renderer.root.findDescendantById('vivi-composer') as TextareaRenderable).plainText).toBe('')
-    await setup.mockInput.typeText('/pro')
-    await setup.waitForFrame(frame => frame.includes('Commands') && frame.includes('/provider'))
+    await setup.mockInput.typeText('/logi')
+    await setup.waitForFrame(frame => frame.includes('Commands') && frame.includes('/login'))
     setup.mockInput.pressTab()
     setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('Provider') && frame.includes('OpenAI'))
-    await modalInputReady(setup, 'Provider')
+    await setup.waitForFrame(frame => frame.includes('Log in to a provider') && frame.includes('OpenAI'))
+    await modalInputReady(setup, 'Log in to a provider')
     const afterProviderCancel = ready.nextComposer()
     setup.mockInput.pressEscape()
     await afterProviderCancel
-    await setup.waitForFrame(frame => frame.includes('/ menu') && !frame.includes('Responses API'))
-    await setup.mockInput.typeText('/provider')
+    await setup.waitForFrame(frame => frame.includes('/ menu') && !frame.includes('Log in to a provider'))
+    await setup.mockInput.typeText('/login')
     setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('Responses API'))
-    await modalInputReady(setup, 'Provider')
-    setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('API key storage') && frame.includes('Fake secure vault'))
-    await modalInputReady(setup)
+    await setup.waitForFrame(frame => frame.includes('Log in to a provider') && frame.includes('OpenAI'))
+    await modalInputReady(setup, 'Log in to a provider')
+    setup.mockInput.pressArrow('down')
     setup.mockInput.pressEnter()
     await setup.waitForFrame(frame => frame.includes('API key') && frame.includes('Input hidden'))
     await setup.mockInput.pasteBracketedText(key)
     await setup.renderOnce()
     expect(setup.captureCharFrame()).not.toContain(key)
     expect(setup.captureCharFrame()).toContain('•')
+    const afterLogin = ready.nextComposer()
     setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes('Models · openai') && frame.includes('gpt-5.1'))
+    await afterLogin
+    expect(vault.get('openai')).toBe(key)
+    await setup.mockInput.typeText('/models')
+    setup.mockInput.pressEnter()
+    await setup.waitForFrame(frame => frame.includes('Models · all available providers') && frame.includes('gpt-5.1'))
     await modalInputReady(setup)
     const afterModel = ready.nextComposer()
     setup.mockInput.pressEnter()
@@ -658,12 +658,13 @@ async function nativeCatalogApplication(provider: CliProviderName, catalog: Cata
   io.setSession = session => { current = structuredClone(session); setSession(session) }
   const sessions: { id: string; provider: CliProviderName; model: string }[] = []
   const requests: { sessionId: string; model: string; prompt: unknown }[] = []
-  const running = main([], { VIVI_SESSION_DIR: directory }, { tuiIO: io, catalog,
+  const running = main([], { VIVI_SESSION_DIR: directory,
+    [provider === 'openai' ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY']: 'offline-catalog-key' }, { tuiIO: io, catalog,
     credentials: { status: async () => ({ available: false, label: 'Fake vault' }), load: async () => undefined,
       save: async () => { throw new Error('Catalog tests must not save credentials') } },
     providerFactory: (session, _options, env) => {
-      expect(env.OPENAI_API_KEY).toBeUndefined()
-      expect(env.OPENROUTER_API_KEY).toBeUndefined()
+      expect(env.OPENAI_API_KEY).toBe(provider === 'openai' ? 'offline-catalog-key' : undefined)
+      expect(env.OPENROUTER_API_KEY).toBe(provider === 'openrouter' ? 'offline-catalog-key' : undefined)
       sessions.push({ id: session.id, provider: session.provider, model: session.model })
       return { generate: async input => {
         expect(input.tools).toEqual([])
@@ -681,7 +682,7 @@ async function nativeCatalogApplication(provider: CliProviderName, catalog: Cata
   const openModels = async (): Promise<void> => {
     await setup.mockInput.typeText('/models')
     setup.mockInput.pressEnter()
-    await setup.waitForFrame(frame => frame.includes(`Models · ${provider}`) && frame.includes('Search models…'))
+    await setup.waitForFrame(frame => frame.includes('Models · all available providers') && frame.includes('Search models…'))
     await controlInputReady(io, setup)
   }
   const chat = async (text: string): Promise<void> => {
@@ -717,7 +718,7 @@ for (const provider of ['openai', 'openrouter'] as const) {
     let catalogCalls = 0
     const app = await nativeCatalogApplication(provider, { list: async (actualProvider, key) => {
       expect(actualProvider).toBe(provider)
-      expect(key).toBeUndefined()
+      expect(key).toBe('offline-catalog-key')
       catalogCalls++
       return { state: 'fresh', models }
     } })
@@ -776,7 +777,7 @@ for (const provider of ['openai', 'openrouter'] as const) {
     const calls: { provider: CliProviderName; refresh: boolean }[] = []
     const app = await nativeCatalogApplication(provider, { list: async (actualProvider, key, _signal, refresh = false) => {
       expect(actualProvider).toBe(provider)
-      expect(key).toBeUndefined()
+      expect(key).toBe('offline-catalog-key')
       calls.push({ provider: actualProvider, refresh })
       return { state: refresh ? 'fresh' : 'cached', models: [nativeCatalogModel('saved-default-model'), ...fillers,
         refresh ? refreshed : original] }
@@ -1022,7 +1023,7 @@ test('native Menu and slash commands expose independent cancellable defaults', a
     // Mouse Menu → keyboard Session notes is one independent picker; Back saves nothing.
     await click('vivi-action-menu')
     const menu = await nextChoice()
-    expect(menu.values).toContain('/provider'); expect(menu.values).toContain('/models'); expect(menu.values).toContain('/effort')
+    expect(menu.values).toContain('/login'); expect(menu.values).toContain('/logout'); expect(menu.values).toContain('/models'); expect(menu.values).toContain('/effort')
     expect(menu.values).toContain('/memories'); expect(menu.values).toContain('/skills'); expect(menu.values).toContain('/session')
     await keyboardChoice(menu, '/notes')
     const notes = await nextChoice()

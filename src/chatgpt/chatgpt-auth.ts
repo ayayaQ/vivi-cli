@@ -229,12 +229,15 @@ export class ChatGptAuthManager {
   }
   async listAccounts(): Promise<readonly ChatGptAccount[]> {
     this.check()
-    let saved: readonly ChatGptRegistration[]
-    try {
-      saved = (await this.store.readData()).accounts
-    } catch (error) {
-      if (!(error instanceof ChatGptAuthError) || error.code !== 'storage-unavailable') throw error
-      saved = (await this.store.readMetadata()).accounts
+    let saved: readonly ChatGptRegistration[] = []
+    if (await this.store.hasSavedRegistrations()) {
+      try {
+        saved = (await this.store.readData()).accounts
+      } catch (error) {
+        if (!(error instanceof ChatGptAuthError) || error.code !== 'storage-unavailable')
+          throw error
+        saved = (await this.store.readMetadata()).accounts
+      }
     }
     return Object.freeze([
       ...saved

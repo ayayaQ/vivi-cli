@@ -155,13 +155,13 @@ for (const mode of ['line', 'tui']) {
   })
 }
 
-test('fresh TUI immediately opens only provider/model setup, saves safe defaults and avoids a second wizard', async t => {
-  const directory = await fixture(t), supplied = services(), io = fakeIO(['openrouter', 'current', id])
+test('fresh TUI opens models on request and uses the environment credential', async t => {
+  const directory = await fixture(t), supplied = services(), io = fakeIO(['openrouter:' + id], ['/models', 'Hello', '/exit'])
   let turns = 0
   assert.equal(await launch(directory, 'tui', io, supplied, [], () => ({ async generate() { turns++; return { content: 'Done', toolCalls: [] } } })), 0)
-  assert.deepEqual(io.choices, ['Provider', 'openrouter API key', 'Models · openrouter · fresh'])
+  assert.deepEqual(io.choices, ['Models · all available providers'])
   assert.equal(supplied.calls.length, 1); assert.equal(turns, 1)
-  assert.equal(supplied.saves.length, 0); assert.equal(supplied.loads.length, 0)
+  assert.equal(supplied.saves.length, 0); assert(!supplied.loads.includes('openrouter'))
   const saved = await new PreferenceStore(directory).load()
   assert.equal(saved.model, id); assert.equal(saved.enableNotes, true); assert.equal(saved.enableMemory, false)
   const next = fakeIO([], ['/new', 'Again', '/exit'])
@@ -169,30 +169,30 @@ test('fresh TUI immediately opens only provider/model setup, saves safe defaults
   assert.equal(next.choices.length, 0); assert.equal(next.sessions.at(-1).history[0].content, 'Again')
 })
 
-test('automatic setup cancellation leaves a clean composer and explicit retries do not loop or call a provider', async t => {
-  const directory = await fixture(t), supplied = services(), io = fakeIO([undefined, undefined, undefined], ['/provider', '/provider', 'Hello', '/exit'])
+test('cancelled login leaves a clean composer and does not call a provider', async t => {
+  const directory = await fixture(t), supplied = services(), io = fakeIO([undefined, undefined], ['/login', '/login', 'Hello', '/exit'])
   assert.equal(await launch(directory, 'tui', io, supplied, [], () => { assert.fail('Cancelled setup cannot construct a provider') }), 0)
-  assert.deepEqual(io.choices, ['Provider', 'Provider', 'Provider'])
+  assert.deepEqual(io.choices, ['Log in to a provider', 'Log in to a provider'])
   assert.equal(supplied.loads.length, 0); assert.equal(supplied.calls.length, 0)
   assert.deepEqual(await readdir(directory), []); assert.deepEqual(io.drafts, ['openai'])
   assert.match(io.output, /before sending a message/)
 })
 
-test('cancelled model setup retains selected provider and note intent, then /models safely finishes once', async t => {
-  const directory = await fixture(t), supplied = services(), io = fakeIO(['openrouter', 'current', undefined, id], ['/models', 'Hello', '/exit'])
+test('cancelled model selection retains note intent, then /models safely finishes once', async t => {
+  const directory = await fixture(t), supplied = services(), io = fakeIO([undefined, 'openrouter:' + id], ['/models', '/models', 'Hello', '/exit'])
   assert.equal(await launch(directory, 'tui', io, supplied), 0)
-  assert.deepEqual(io.choices, ['Provider', 'openrouter API key', 'Models · openrouter · fresh', 'Models · openrouter · fresh'])
-  assert.deepEqual(io.drafts, ['openai', 'openrouter'])
+  assert.deepEqual(io.choices, ['Models · all available providers', 'Models · all available providers'])
+  assert.deepEqual(io.drafts, ['openai'])
   assert.equal(io.sessions.at(-1).model, id)
   assert.equal((await new PreferenceStore(directory).load()).enableNotes, true)
   assert(!(await readdir(directory)).some(file => file.endsWith('.lock')))
 })
 
-test('closing automatic provider setup cannot read a credential, open a second dialog or save anything', async t => {
-  const directory = await fixture(t), supplied = services(), io = fakeIO()
+test('closing the login picker cannot read a credential, open a second dialog or save anything', async t => {
+  const directory = await fixture(t), supplied = services(), io = fakeIO([], ['/login', '/exit'])
   io.choose = async title => { io.choices.push(title); io.closed = true; return 'openrouter' }
   assert.equal(await launch(directory, 'tui', io, supplied, [], () => { assert.fail('Closed setup cannot construct a provider') }), 0)
-  assert.deepEqual(io.choices, ['Provider']); assert.deepEqual(supplied.loads, [])
+  assert.deepEqual(io.choices, ['Log in to a provider']); assert.deepEqual(supplied.loads, [])
   assert.deepEqual(await readdir(directory), [])
 })
 
@@ -230,9 +230,10 @@ test('saved OpenAI and OpenRouter chat-only choices survive fresh capability hyd
   }
 })
 
-test('a cancelled replacement-key setup cannot reuse the old account catalog for a later fresh session', async t => {
+test('a saved replacement key cannot reuse the old account catalog or dispatch through the old host', async t => {
   const directory = await fixture(t), supplied = services(), replacement = 'offline-replacement-key'
-  const io = fakeIO(['openrouter', 'enter', 'temporary'], ['First', '/provider', '/new', 'Still current', '/exit'], [replacement])
+  const io = fakeIO(['openrouter'], ['First', '/login', '/models', '/new', 'Blocked', '/exit'], [replacement])
+  supplied.credentials.status = async () => ({ available: true, label: 'Offline vault' })
   await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, provider: 'openrouter', model: id, enableTools: true })
   const requestedKeys = [], constructedKeys = []
   supplied.catalog = new ModelCatalog(async (_url, request) => {
@@ -249,7 +250,7 @@ test('a cancelled replacement-key setup cannot reuse the old account catalog for
   }), 0)
   assert.deepEqual(constructedKeys, [key])
   assert.deepEqual(requestedKeys, [`Bearer ${key}`, `Bearer ${replacement}`, `Bearer ${replacement}`])
-  assert.equal(io.results.length, 2); assert(io.results.every(result => result.status === 'completed'))
+  assert.equal(io.results.length, 1); assert.equal(io.results[0].status, 'completed')
   assert.match(io.output, /access was denied/)
   assert(!io.output.includes(key)); assert(!io.output.includes(replacement)); assert(!io.output.includes('private-denied-body'))
   assert.equal((await new PreferenceStore(directory).load()).model, id)
@@ -276,12 +277,13 @@ test('commands off remains a launch-local opt-out across new conversations until
   assert.equal(io.choices.length, 0)
 })
 
-test('replacement key and cancelled model selection withhold stale-host commands until a new host opens', async t => {
+test('replacement key withholds stale-host commands and chat until a new host opens', async t => {
   const root = await fixture(t), directory = join(root, 'state'), workspace = join(root, 'project')
   await mkdir(workspace)
   const replacement = 'offline-new-account-key', supplied = services()
-  const io = fakeIO(['openrouter', 'enter', 'temporary', undefined],
-    ['Before', '/provider', 'After cancel', '/commands on', 'Still stale', '/new', 'New account', '/exit'], [replacement])
+  supplied.credentials.status = async () => ({ available: true, label: 'Offline vault' })
+  const io = fakeIO(['openrouter', undefined],
+    ['Before', '/login', '/models', 'After cancel', '/commands on', 'Still stale', '/new', 'New account', '/exit'], [replacement])
   io.canAutoReview = true
   const advertised = [], guidance = [], accounts = []
   assert.equal(await main(['--workspace', workspace, ...selections], { ...captureCommandEnvironment(process.env), VIVI_SESSION_DIR: directory, OPENROUTER_API_KEY: key }, {
@@ -296,17 +298,17 @@ test('replacement key and cancelled model selection withhold stale-host commands
     }
   }), 0)
   assert.deepEqual(accounts, [key, replacement])
-  assert.deepEqual(advertised, [true, false, false, true])
+  assert.deepEqual(advertised, [true, true])
   assert.deepEqual(guidance, advertised)
-  assert.match(io.output, /Command proposals are unavailable/)
+  assert.match(io.output, /before enabling trusted commands/)
   assert(!io.output.includes(key)); assert(!io.output.includes(replacement))
 })
 
-test('commands can be disabled after cancelling onboarding before any host or command workspace exists', async t => {
+test('commands can be disabled before selecting a model or opening a command workspace', async t => {
   const root = await fixture(t), directory = join(root, 'state'), workspace = join(root, 'project')
   await mkdir(workspace)
-  const supplied = services(), io = fakeIO([undefined, 'openrouter', 'current', id],
-    ['/commands off', '/provider', 'Hello', '/new', 'Still off', '/exit'])
+  const supplied = services(), io = fakeIO(['openrouter:' + id],
+    ['/commands off', '/models', 'Hello', '/new', 'Still off', '/exit'])
   io.canAutoReview = true
   const advertised = [], guidance = []
   assert.equal(await main(['--workspace', workspace], { ...captureCommandEnvironment(process.env), VIVI_SESSION_DIR: directory, OPENROUTER_API_KEY: key }, {

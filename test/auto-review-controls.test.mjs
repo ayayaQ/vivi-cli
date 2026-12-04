@@ -212,9 +212,9 @@ test('fullscreen picker starts Manual and new conversations restore the chosen A
 test('account replacement revokes enrollment even when model selection cancels, and old host cannot re-enroll', async t => {
   const directory = await fixture(t)
   await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, model: 'gpt-5.1', enableTools: true })
-  const io = fakeIO({ interactive: true, lines: ['/mode', '/provider', '/mode', '/session', '/exit'],
-    choices: ['auto', 'openai', 'enter', 'temporary', 'offline-new-key', undefined], approvals: [true] })
-  const credentials = { async status() { return { available: false, label: 'Offline vault' } }, async load() {}, async save() {} }
+  const io = fakeIO({ interactive: true, lines: ['/mode', '/login', '/models', '/mode', '/session', '/exit'],
+    choices: ['auto', 'openai', 'offline-new-key', undefined], approvals: [true] })
+  const credentials = { async status() { return { available: true, label: 'Offline vault' } }, async load() {}, async save() {} }
   const catalog = { async list() { return { state: 'fresh', models: [{ id: 'gpt-5.1', name: 'gpt-5.1', conversation: 'supported', tools: 'supported', reasoning: 'unknown', efforts: [] }] } } }
   let factories = 0
   assert.equal(await main(['--no-workspace', '--session-dir', directory], { OPENAI_API_KEY: 'offline-old-key' }, { tuiIO: io,
@@ -284,12 +284,12 @@ test('confirmed provider, model and effort replacements preserve Plan; new conve
   await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, model: 'gpt-5.1', enableTools: true,
     reasoningCapabilities: ['none', 'low', 'medium', 'high'] })
   const io = fakeIO({ interactive: true,
-    lines: ['/mode plan', '/models', 'Plan after model', '/effort', 'Plan after effort', '/provider', 'Plan after provider', '/new', '/session', '/exit'],
-    choices: ['gpt-5.1', 'low', 'openai', 'current', 'gpt-5.1'] })
+    lines: ['/mode plan', '/models', 'Plan after model', '/effort', 'Plan after effort', '/models', 'Plan after provider', '/new', '/session', '/exit'],
+    choices: ['openai:gpt-5.1', 'low', 'openrouter:gpt-5.1'] })
   let generates = 0
   const catalog = { async list() { return { state: 'fresh', models: [{ id: 'gpt-5.1', name: 'Offline model',
     conversation: 'supported', tools: 'supported', reasoning: 'supported', efforts: ['none', 'low', 'medium', 'high'] }] } } }
-  assert.equal(await main(['--no-workspace', '--session-dir', directory], { OPENAI_API_KEY: 'offline-plan-key' }, { tuiIO: io, catalog,
+  assert.equal(await main(['--no-workspace', '--session-dir', directory], { OPENAI_API_KEY: 'offline-plan-key', OPENROUTER_API_KEY: 'offline-plan-router-key' }, { tuiIO: io, catalog,
     providerFactory: () => ({ async generate({ tools, messages }) {
       generates++; assert(!tools.some(tool => ['note_set', 'create_memory', 'command_start', 'fetch_url'].includes(tool.name)))
       assert(messages.some(message => message.content.startsWith('Plan mode is active'))); return answer()

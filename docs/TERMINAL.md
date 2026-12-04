@@ -1,17 +1,18 @@
 # Terminal usage
 
-Each launch starts a fresh conversation. An unconfigured interactive launch opens
-the existing provider/key and model pickers automatically. Escape cancels; use
-`/provider` to retry. Configured launches use saved defaults without repeating setup.
+Each launch starts a fresh conversation. On your first launch, use `/login` to
+save a provider credential, then `/models` to pick a model. If you already
+have credentials, open `/models` directly. Configured launches use saved defaults.
 
 ## Slash commands
 
-- `/provider` — choose official Continue with ChatGPT or an API-key provider
+- `/login` — sign in with ChatGPT or save a provider API key
+- `/logout` — remove a saved provider credential
 - `/web` — independently choose Direct, DeepSeek or Disabled web access
 - `/reviewer` — explicitly choose this conversation’s OpenAI/OpenRouter Auto reviewer
 - `/account` — choose a ChatGPT account/workspace, enable plan usage or sign out
 - `/usage` — show the ChatGPT usage settings link
-- `/models` — search and select a model
+- `/models` — search and select a model across signed-in providers
 - `/effort` — choose a supported reasoning effort
 - `/mode` — choose Manual, Auto review, Skip permissions or Plan
 - `/new` or `/clear` — start a fresh conversation. Use `/resume` to return to the previous conversation.

@@ -258,9 +258,10 @@ test('cancelled startup metadata loading does not construct a provider or save a
   assert(!io.output.includes('cancelled'))
 })
 
-test('normal first-time provider/model setup uses its verified catalog without a second startup discovery call', async t => {
-  const context = await fixture(t, null), supplied = services(), io = fakeIO(['/models', 'First', '/new', 'Second', '/exit'], [undefined, modelId])
-  // Start in an unconfigured OpenRouter draft; no key is saved during model setup.
+test('first-time model selection uses its verified catalog without a second startup discovery call', async t => {
+  const context = await fixture(t, null), supplied = services(), io = fakeIO(['/models', 'First', '/new', 'Second', '/exit'], ['openrouter:' + modelId])
+  // Start in an unconfigured OpenRouter draft with one saved API key.
+  supplied.credentials.load = async provider => provider === 'openrouter' ? 'fake-startup-key' : undefined
   await new PreferenceStore(context.state).save({ ...DEFAULT_PREFERENCES, provider: 'openrouter' })
   const launches = [], turns = []
   assert.equal(await run(context, io, supplied, [], inspectTurns(launches, turns)), 0)

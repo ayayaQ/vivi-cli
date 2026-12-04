@@ -179,13 +179,14 @@ function guardMarkdownSelection(node: Renderable): void {
   for (const child of node.getChildren()) guardMarkdownSelection(child)
 }
 export const SLASH_COMMANDS = [
-  { command: '/provider', description: 'Choose a chat provider' },
+  { command: '/login', description: 'Save a provider credential' },
+  { command: '/logout', description: 'Remove a provider credential' },
   { command: '/account', description: 'Manage ChatGPT accounts and sign-in' },
   { command: '/usage', description: 'Show usage and ChatGPT plan settings' },
   { command: '/web', description: 'Choose an independent web provider' },
   { command: '/reviewer', description: 'Choose this conversation’s Auto reviewer' },
   { command: '/auto-threshold', description: 'Set the reviewer’s saved requirement cutoff' },
-  { command: '/models', description: 'Choose a model' },
+  { command: '/models', description: 'Choose a model across signed-in providers' },
   { command: '/effort', description: 'Choose reasoning effort' },
   { command: '/mode', description: 'Choose Manual / Auto review / Skip permissions / Plan' },
   { command: '/new', description: 'Start a new session' },
@@ -1569,7 +1570,7 @@ export class OpenTuiIO implements ChatIO {
     const modelEnd = modelStart + this.footerColumns(this.sessionModel)
     const effortStart = modelEnd + this.footerColumns(' · ')
     this.footerTargets = [
-      { start: 0, end: Math.min(providerEnd, visibleWidth), command: '/provider' },
+      { start: 0, end: Math.min(providerEnd, visibleWidth), command: '/models' },
       { start: modelStart, end: Math.min(modelEnd, visibleWidth), command: '/models' },
     ]
     if (this.sessionEffort)

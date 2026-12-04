@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CliProviderName } from '../conversation/session.js'
+export const API_KEY_PROVIDERS = ['openai', 'openrouter', 'deepseek'] as const
+export type ApiKeyProvider = (typeof API_KEY_PROVIDERS)[number]
+
+export const PROVIDER_LABELS: Record<CliProviderName, string> = {
+  openai: 'OpenAI',
+  openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
+  chatgpt: 'ChatGPT',
+}
+
 export type ReviewProviderName = 'openai' | 'openrouter'
 export function providerEnvironmentName(provider: CliProviderName): string {
   switch (provider) {

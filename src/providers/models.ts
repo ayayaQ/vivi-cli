@@ -46,7 +46,7 @@ export interface Catalog {
 const MAX_BYTES = 4 * 1024 * 1024
 const MAX_MODELS = 5000
 class ModelCatalogError extends Error {}
-const ACCESS_DENIED = 'Model access was denied; check this provider’s key with /provider'
+const ACCESS_DENIED = 'Model access was denied; check this provider’s key with /login'
 export function modelAccessDenied(error: unknown): boolean {
   return error instanceof ModelCatalogError && error.message === ACCESS_DENIED
 }
@@ -390,6 +390,10 @@ export class ModelCatalog implements Catalog {
     private readonly fetcher: typeof fetch = fetch,
     private readonly now: () => number = Date.now,
   ) {}
+  clear(provider: CliProviderName): void {
+    this.cache.delete(provider)
+  }
+
   private result(
     models: readonly ModelEntry[],
     state: CatalogResult['state'],
@@ -428,7 +432,7 @@ export class ModelCatalog implements Catalog {
       return this.result(usable.result, 'cached', usable.at)
     if ((provider === 'openai' || provider === 'deepseek') && !apiKey)
       throw new ModelCatalogError(
-        `Set up ${provider === 'openai' ? 'OpenAI' : 'DeepSeek'} with /provider before loading its models`,
+        `Set up ${provider === 'openai' ? 'OpenAI' : 'DeepSeek'} with /login before loading its models`,
       )
     const controller = new AbortController()
     const abort = (): void => controller.abort()

@@ -48,12 +48,12 @@ const renderedText = (node: Renderable): string => [
 
 test('slash command helpers match only the sole starting token', () => {
   expect(SLASH_COMMANDS.map(({ command }) => command)).toEqual([
-    '/provider', '/account', '/usage', '/web', '/reviewer', '/auto-threshold', '/models', '/effort', '/mode', '/new', '/resume', '/rename', '/notes', '/settings', '/memories', '/compact', '/context', '/commands', '/code-mode', '/clear', '/processes', '/instructions', '/skills', '/mcp', '/menu', '/help', '/queue', '/session', '/exit'
+    '/login', '/logout', '/account', '/usage', '/web', '/reviewer', '/auto-threshold', '/models', '/effort', '/mode', '/new', '/resume', '/rename', '/notes', '/settings', '/memories', '/compact', '/context', '/commands', '/code-mode', '/clear', '/processes', '/instructions', '/skills', '/mcp', '/menu', '/help', '/queue', '/session', '/exit'
   ])
   expect(getSlashCommandCompletions('/')).toEqual(SLASH_COMMANDS)
   expect(getSlashCommandCompletions('/m').map(({ command }) => command)).toEqual(['/models', '/mode', '/memories', '/mcp', '/menu'])
   expect(getSlashCommandCompletions('/mode').map(({ command }) => command)).toEqual(['/mode', '/models'])
-  expect(getSlashCommandCompletions('/provider').map(({ command }) => command)).toEqual(['/provider'])
+  expect(getSlashCommandCompletions('/log').map(({ command }) => command)).toEqual(['/login', '/logout'])
   expect(getSlashCommandCompletions('/commands').map(({ command }) => command)).toEqual(['/commands'])
   expect(getSlashCommandCompletions('/cl').map(({ command }) => command)).toEqual(['/clear'])
   expect(getSlashCommandCompletions('/code-m').map(({ command }) => command)).toEqual(['/code-mode'])
@@ -152,7 +152,7 @@ test('autocomplete keeps the composer visible in a compact native terminal', asy
   const { io, setup, input, frame } = await fixture({ width: 40, height: 12 })
   const line = io.readLine('Message')
   await input.typeText('/')
-  expect(await frame()).toContain('› /provider')
+  expect(await frame()).toContain('› /login')
   const completions = setup.renderer.root.findDescendantById('vivi-completions')!
   const composer = setup.renderer.root.findDescendantById('vivi-composer-box')!
   expect(completions.y + completions.height).toBeLessThanOrEqual(composer.y)

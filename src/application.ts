@@ -6,7 +6,13 @@ import type { ModelProvider } from '@ayayaq/vivi'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { ReasoningEffort } from '@ayayaq/vivi/providers/openrouter'
-import { providerEnvironmentName, isReviewProvider } from './providers/provider-selection.js'
+import {
+  API_KEY_PROVIDERS,
+  PROVIDER_LABELS,
+  providerEnvironmentName,
+  isReviewProvider,
+} from './providers/provider-selection.js'
+import type { ApiKeyProvider } from './providers/provider-selection.js'
 import type { CliOptions } from './main.js'
 import { decisionProviderForSession, deferredDecisionProvider } from './main.js'
 import { CliHost } from './host.js'
@@ -67,7 +73,7 @@ import {
   modelToolsEnabled,
   contextLimitsForModel,
 } from './providers/models.js'
-import type { Catalog, ModelEntry } from './providers/models.js'
+import type { Catalog, CatalogResult, ModelEntry } from './providers/models.js'
 import { createCredentialStore, validateApiKey } from './state/credentials.js'
 import type { CredentialStore } from './state/credentials.js'
 import type {
@@ -86,6 +92,7 @@ import { McpOAuthStore } from './mcp/oauth/mcp-oauth-store.js'
 import type { McpOAuthControlsOptions } from './mcp/oauth/mcp-oauth-controls.js'
 import { McpSetupService } from './mcp/mcp-setup.js'
 import { ChatGptAuthManager, CHATGPT_USAGE_URL } from './chatgpt/chatgpt-auth.js'
+import type { ChatGptAccount } from './chatgpt/chatgpt-auth.js'
 import { ChatGPTModelCatalog } from './chatgpt/chatgpt-models.js'
 import {
   bindChatGptAccount,
@@ -194,7 +201,7 @@ export async function chooseEffort(
 }
 const COMMAND_HELP = `${USER_SHELL_DISCLOSURE}\nEnter submits; Ctrl+J adds a line. Shift/Alt+Enter also adds a line when the terminal reports it. Up/Down browses the last 100 prompts across workspaces and launches, from the first/last composer row. Down restores your draft. Tab completes slash commands above the composer.
 Large text pastes collapse into removable blocks; paste the same text again beside its block to expand. Ctrl+V or Alt+V pastes clipboard images with thumbnails (vision model and workspace tools required).
-/provider sets up an OpenAI, OpenRouter or DeepSeek chat key; /web independently selects Direct, DeepSeek or Disabled; /reviewer changes the saved Auto reviewer; /models opens the model picker; /effort selects supported reasoning.
+/login saves provider credentials; /logout removes them; /web independently selects Direct, DeepSeek or Disabled; /reviewer changes the saved Auto reviewer; /models searches models across signed-in providers; /effort selects supported reasoning.
 /new or /clear starts a fresh conversation; /resume explicitly resumes a local session; /rename names the current session; /notes changes the session-note default for new conversations.
 /memories manages this launch’s app-wide saved context and its future-launch default; it is plaintext locally and sent to the selected provider when enabled.
 /mode chooses Manual / Auto review / Skip permissions / Plan for this conversation. /mode plan enters read-only planning; /mode manual returns to human-reviewed execution.
@@ -212,7 +219,7 @@ Enter while working queues a message; Ctrl+Enter or Interrupt & send cancels fir
 /queue shows retained input; /queue send sends it; /queue undo edits the latest; /queue clear removes pending input.
 Escape or Ctrl-C cancels a running turn and retains queued input. Ctrl-C while idle exits.
 Provider/model/effort changes start a fresh conversation; existing transcripts remain available with /resume.
-Keys are masked and saved only in an available OS credential store, or used for this launch after your choice.
+/login masks API keys and saves them in an available OS credential store. Environment keys are also supported.
 `
 const HELP_SECTIONS = [
   {
@@ -391,7 +398,7 @@ async function runManagedApplication(
   } catch (error) {
     thresholdPreferencesAvailable = false
     io.write(
-      'Saved defaults could not be loaded; Auto enrollment is unavailable until /auto-threshold explicitly saves a valid setting. Use /provider or /resume\n',
+      'Saved defaults could not be loaded; Auto enrollment is unavailable until /auto-threshold explicitly saves a valid setting. Use /models or /resume\n',
     )
     report(error)
   }
@@ -456,6 +463,7 @@ async function runManagedApplication(
   let host: CliHost | undefined
   let releaseProcesses: (() => void) | undefined
   // Opaque launch-owned revisions never expose, derive from or persist credentials.
+  const signedOutProviders = new Map<ApiKeyProvider, 'pending' | 'removed'>()
   let accountGeneration = randomUUID()
   let hostAccountGeneration: string | undefined
   let launchModePending = args.includes('--approval-mode')
@@ -517,8 +525,15 @@ async function runManagedApplication(
   }
   let selected: { resume?: string; fresh?: boolean; preservePlan?: boolean } | undefined =
     options.resume ? { resume: options.resume } : settings.model ? { fresh: true } : undefined
-  const loadKey = async (provider: CliProviderName): Promise<string | undefined> => {
+  const requireConnectedProvider = (provider: CliProviderName): void => {
+    if (provider !== 'chatgpt' && signedOutProviders.has(provider))
+      throw new Error(
+        'Provider signed out. Use /login to reconnect or /models to choose another provider',
+      )
+  }
+  const loadKey = async (provider: CliProviderName, quiet = false): Promise<string | undefined> => {
     if (provider === 'chatgpt') return settings.chatgptAccountId
+    if (signedOutProviders.has(provider)) return
     const name = envName(provider)
     if (env[name]) {
       register(env[name]!)
@@ -532,7 +547,7 @@ async function runManagedApplication(
       }
       return env[name]
     } catch (error) {
-      report(error)
+      if (!quiet) report(error)
       return undefined
     }
   }
@@ -625,260 +640,373 @@ async function runManagedApplication(
       dispose()
     }
   }
-  const setupProvider = async (base: TuiPreferences): Promise<TuiPreferences | undefined> => {
-    const provider = await io.choose(
-      'Provider',
-      [
-        {
-          name: 'Continue with ChatGPT',
-          description: 'Official sign-in · use your ChatGPT plan',
-          value: 'chatgpt' as const,
-        },
-        {
-          name: 'OpenAI API key',
-          description: 'Responses API · separate API billing',
-          value: 'openai' as const,
-        },
-        {
-          name: 'OpenRouter',
-          description: 'Chat Completions gateway',
-          value: 'openrouter' as const,
-        },
-        {
-          name: 'DeepSeek',
-          description: 'Native Chat Completions; separate from web',
-          value: 'deepseek' as const,
-        },
-      ],
-      ['chatgpt', 'openai', 'openrouter', 'deepseek'].indexOf(base.provider),
+  const invalidateChatCredential = async (
+    provider: CliProviderName,
+    accountId?: string,
+  ): Promise<void> => {
+    const prefix =
+      provider === 'chatgpt' && accountId ? 'chatgpt:' + accountId + ':' : provider + ':'
+    for (const key of knownModels.keys()) if (key.startsWith(prefix)) knownModels.delete(key)
+    if (provider === 'chatgpt') chatgptModels.clear(accountId)
+    else apiCatalog.clear(provider)
+    if (isReviewProvider(provider)) {
+      reviewerKeys.delete(provider)
+      if (host?.reviewProvider === provider) {
+        reviewerGeneration = randomUUID()
+        host.setDecisionReview(undefined)
+        io.setApprovalMode?.('manual')
+      }
+    }
+    if (
+      host?.session.provider !== provider ||
+      (accountId && host.session.chatgptAccountId !== accountId)
     )
+      return
+    accountGeneration = randomUUID()
+    host.setApprovalMode('manual')
+    io.setApprovalMode?.('manual')
+    host.invalidateContext()
+    io.setContext?.(undefined, false)
+    await host.disableCommands()
+  }
+  const loginChatGpt = (current?: string): Promise<ChatGptAccount | undefined> =>
+    chooseChatGptAccount(io, chatgptAuth, current, account =>
+      invalidateChatCredential('chatgpt', account.id),
+    )
+  const signOutChatGpt = async (id: string): Promise<void> => {
+    await invalidateChatCredential('chatgpt', id)
+    const result = await chatgptAuth.signOut(id)
+    io.write(
+      result.revoked
+        ? 'ChatGPT signed out. Renewable session revoked; local tokens cleared.\n'
+        : 'ChatGPT signed out locally. Remote revocation is unconfirmed; review connected apps in ChatGPT settings.\n',
+    )
+  }
+  const login = async (): Promise<void> => {
+    const provider = await io.choose('Log in to a provider', [
+      {
+        name: 'Continue with ChatGPT',
+        description: 'Use your ChatGPT plan',
+        value: 'chatgpt' as const,
+      },
+      ...API_KEY_PROVIDERS.map(provider => ({
+        name: PROVIDER_LABELS[provider],
+        description: 'Save an API key',
+        value: provider,
+      })),
+    ])
     if (!provider || io.isClosed) return
     if (provider === 'chatgpt') {
-      const account = await chooseChatGptAccount(io, chatgptAuth, base.chatgptAccountId)
-      if (!account || io.isClosed) return
-      // Even reauthorization of the same registration requires fresh task authority.
-      {
-        await host?.disableCommands()
-        host?.revokeApprovalEnrollment()
-        io.setApprovalMode?.('manual')
-        accountGeneration = randomUUID()
-        chatgptModels.clear()
-        for (const id of knownModels.keys()) if (id.startsWith('chatgpt:')) knownModels.delete(id)
-        host?.invalidateContext()
-        io.setContext?.(undefined, false)
-      }
-      return {
-        ...base,
-        provider: 'chatgpt',
-        chatgptAccountId: account.id,
-        model: '',
-        reasoning: 'default',
-        reasoningCapabilities: [],
-        enableTools: false,
-      }
+      if (await loginChatGpt(activeSettings?.chatgptAccountId ?? settings.chatgptAccountId))
+        io.write('Choose a model with /models\n')
+      return
     }
-    const current = await loadKey(provider)
+    if (!io.askSecret) {
+      io.write(
+        'Masked key input is unavailable. Set ' + envName(provider) + ' in your environment\n',
+      )
+      return
+    }
+    const status = await credentials.status()
     if (io.isClosed) return
-    const action = current
-      ? await io.choose(`${provider} API key`, [
-          {
-            name: 'Use current key',
-            description: input.env[envName(provider)]
-              ? 'From your environment; never copied to settings'
-              : 'Already available for this launch',
-            value: 'current',
-          },
-          {
-            name: 'Enter a different key',
-            description: 'Masked input; choose storage explicitly',
-            value: 'enter',
-          },
-        ])
-      : 'enter'
-    if (!action || io.isClosed) return
-    if (action === 'enter') {
-      if (!io.askSecret) {
-        io.write(`Masked key input is unavailable. Set ${envName(provider)} in your environment\n`)
-        return
-      }
-      const status = await credentials.status()
-      if (io.isClosed) return
-      const mode = await io.choose('API key storage', [
-        ...(status.available
+    if (!status.available) {
+      io.write(
+        'Secure credential storage is unavailable. Unlock your OS credential store and retry /login\n',
+      )
+      return
+    }
+    const entered = await io.askSecret(
+      PROVIDER_LABELS[provider] + ' API key · masked · Escape cancels',
+    )
+    if (entered === undefined || io.isClosed) return
+    register(entered)
+    const key = validateApiKey(entered)
+    register(key)
+    try {
+      await credentials.save(provider, key)
+    } catch {
+      io.write('API key could not be verified in ' + status.label + '. Retry /login\n')
+      return
+    }
+    const name = envName(provider)
+    const changed = env[name] !== key || signedOutProviders.has(provider)
+    env[name] = key
+    signedOutProviders.delete(provider)
+    if (changed) await invalidateChatCredential(provider)
+    io.write(
+      PROVIDER_LABELS[provider] +
+        ' API key saved in ' +
+        status.label +
+        '. Choose a model with /models\n',
+    )
+  }
+  const listChatGptAccounts = async (): Promise<readonly ChatGptAccount[]> => {
+    try {
+      return await chatgptAuth.listAccounts()
+    } catch (error) {
+      io.write('ChatGPT accounts could not be loaded.\n')
+      report(error)
+      return []
+    }
+  }
+  const logout = async (): Promise<void> => {
+    const [keys, accounts] = await Promise.all([
+      Promise.all(API_KEY_PROVIDERS.map(provider => loadKey(provider, true))),
+      listChatGptAccounts(),
+    ])
+    if (io.isClosed) return
+    const choices: Choice<string>[] = [
+      ...API_KEY_PROVIDERS.flatMap((provider, index) =>
+        keys[index] ||
+        signedOutProviders.get(provider) === 'pending' ||
+        (isReviewProvider(provider) && reviewerKeys.has(provider))
           ? [
               {
-                name: `Save in ${status.label}`,
-                description:
-                  'Available on your next launch; never stored in settings or transcripts',
-                value: 'save',
+                name: PROVIDER_LABELS[provider],
+                description: 'Remove the saved API key',
+                value: provider,
               },
             ]
-          : []),
-        {
-          name: 'Use for this launch only',
-          description: status.available
-            ? 'You’ll need to enter it again next time'
-            : `${status.detail ?? status.label}. No plaintext fallback`,
-          value: 'temporary',
-        },
-      ])
-      if (!mode || io.isClosed) return
-      const entered = await io.askSecret(`${provider} API key · masked · Escape cancels`)
-      if (entered === undefined || io.isClosed) return
-      register(entered)
-      const key = validateApiKey(entered)
-      register(key)
-      if (mode === 'save') {
-        try {
-          await credentials.save(provider, key)
-          io.write(`API key saved in ${status.label}\n`)
-        } catch (error) {
-          report(error)
-          const fallback = await io.choose('Key storage could not be verified', [
+          : [],
+      ),
+      ...accounts
+        .filter(account => account.signedIn)
+        .map(account => ({
+          name: 'ChatGPT · ' + account.label,
+          description: 'Sign out of account ' + account.id.slice(0, 12),
+          value: account.id,
+        })),
+    ]
+    if (!choices.length) {
+      io.write('No signed-in providers. Use /login to save credentials\n')
+      return
+    }
+    const choice = await io.choose('Log out of a provider', choices)
+    if (!choice || io.isClosed) return
+    const provider = API_KEY_PROVIDERS.find(provider => provider === choice)
+    if (!provider) {
+      await signOutChatGpt(choice)
+      return
+    }
+    const name = envName(provider)
+    signedOutProviders.set(provider, 'pending')
+    delete env[name]
+    try {
+      await invalidateChatCredential(provider)
+    } finally {
+      try {
+        await credentials.delete(provider)
+        signedOutProviders.set(provider, 'removed')
+      } finally {
+        io.write(`${PROVIDER_LABELS[provider]} signed out for this launch.\n`)
+        if (input.env[name])
+          io.write(`Remove ${name} from your environment to stay signed out on future launches.\n`)
+        io.write(
+          signedOutProviders.get(provider) === 'removed'
+            ? 'No API key remains in OS credential storage for this provider.\n'
+            : 'Saved API key removal could not be verified. Retry /logout.\n',
+        )
+      }
+    }
+  }
+  const chooseModel = async (
+    base: TuiPreferences,
+    onlyChatGptAccount?: string,
+  ): Promise<TuiPreferences | undefined> => {
+    type Source = {
+      provider: CliProviderName
+      credential: string
+      label: string
+      accountId?: string
+    }
+    const currentKey = modelKey(base.provider, base.model, base.chatgptAccountId)
+    const loadCatalogs = async (refresh: boolean) => {
+      const controller = new AbortController()
+      const dispose = io.onCancel(() => controller.abort())
+      try {
+        const [keys, accounts] = await Promise.all([
+          onlyChatGptAccount
+            ? []
+            : Promise.all(API_KEY_PROVIDERS.map(provider => loadKey(provider, true))),
+          listChatGptAccounts(),
+        ])
+        if (io.isClosed || controller.signal.aborted) return
+        const sources: Source[] = [
+          ...API_KEY_PROVIDERS.flatMap((provider, index) => {
+            const key = keys[index]
+            return key ? [{ provider, credential: key, label: PROVIDER_LABELS[provider] }] : []
+          }),
+          ...accounts
+            .filter(
+              account =>
+                account.signedIn &&
+                account.planUsageEnabled &&
+                (!onlyChatGptAccount || account.id === onlyChatGptAccount),
+            )
+            .map(account => ({
+              provider: 'chatgpt' as const,
+              credential: account.id,
+              accountId: account.id,
+              label: 'ChatGPT · ' + account.label + ' · ' + account.id.slice(0, 12),
+            })),
+        ]
+        const results = await Promise.all(
+          sources.map(async source => {
+            try {
+              const result = await catalog.list(
+                source.provider,
+                source.credential,
+                controller.signal,
+                refresh,
+              )
+              return { source, result }
+            } catch (error) {
+              return { source, error }
+            }
+          }),
+        )
+        if (io.isClosed || controller.signal.aborted) return
+        const models = new Map<
+          string,
+          { source: Source; model: ModelEntry; state: CatalogResult['state'] }
+        >()
+        let canKeepCurrent = false
+        for (const { source, result, error } of results) {
+          const { provider, accountId, label } = source
+          if (!result) {
+            io.write(label + ' · ')
+            report(error)
+            if (provider !== 'chatgpt' && provider === base.provider && !modelAccessDenied(error))
+              canKeepCurrent = true
+            continue
+          }
+          const prefix = modelKey(provider, '', accountId)
+          for (const key of knownModels.keys()) if (key.startsWith(prefix)) knownModels.delete(key)
+          if (
+            host &&
+            modelKey(
+              host.session.provider,
+              host.session.model,
+              host.session.chatgptAccountId,
+            ).startsWith(prefix)
+          ) {
+            host.invalidateContext()
+            io.setContext?.(undefined, false)
+          }
+          for (const model of result.models) {
+            const key = modelKey(provider, model.id, accountId)
+            knownModels.set(key, model)
+            if (model.conversation !== 'unsupported')
+              models.set(key, { source, model, state: result.state })
+          }
+          if (result.warning)
+            io.write(
+              label +
+                ' · ' +
+                redactSecrets(result.warning, secrets) +
+                '. Showing a stale cached catalog\n',
+            )
+        }
+        return { models, canKeepCurrent, hasSources: sources.length > 0 }
+      } finally {
+        dispose()
+      }
+    }
+    let search = ''
+    let refresh = false
+    for (;;) {
+      const loaded = await loadCatalogs(refresh)
+      if (!loaded) return
+      const { models, canKeepCurrent, hasSources } = loaded
+      if (!models.size) {
+        if (
+          canKeepCurrent &&
+          base.model &&
+          (base.provider !== 'openai' ||
+            documentedOpenAIModel(base.model).conversation !== 'unsupported')
+        ) {
+          const keep = await io.choose('Model catalogs unavailable', [
             {
-              name: 'Cancel setup',
-              description: 'The OS vault may already contain this key; its state was not verified',
-              value: false,
-            },
-            {
-              name: 'Use it for this launch only',
-              description:
-                'The OS vault may already contain this key; no plaintext file will be created',
+              name: 'Keep ' + base.model,
+              description: 'Saved selection; availability and capabilities are unverified',
               value: true,
             },
+            { name: 'Cancel', value: false },
           ])
-          if (!fallback) return
+          return keep ? settingsForModel(base, unknownModel(base.model)) : undefined
         }
-      } else io.write('API key is available for this launch only\n')
-      // A cancelled model picker can follow a real key replacement. Revoke
-      // enrollment immediately and prevent the old host from re-enrolling.
-      if (env[envName(provider)] !== key) {
-        await host?.disableCommands()
-        host?.setApprovalMode('manual')
-        io.setApprovalMode?.('manual')
-        accountGeneration = randomUUID()
-        for (const id of knownModels.keys())
-          if (id.startsWith(`${provider}:`)) knownModels.delete(id)
-        host?.invalidateContext()
-        io.setContext?.(undefined, false)
-      }
-      env[envName(provider)] = key
-    }
-    return provider === base.provider
-      ? { ...base }
-      : {
-          ...base,
-          provider,
-          model: '',
-          reasoning: 'default',
-          reasoningCapabilities: [],
-          enableTools: false,
-        }
-  }
-  const chooseModel = async (base: TuiPreferences): Promise<TuiPreferences | undefined> => {
-    const key = base.provider === 'chatgpt' ? base.chatgptAccountId : await loadKey(base.provider)
-    const controller = new AbortController()
-    const dispose = io.onCancel(() => controller.abort())
-    let result
-    try {
-      result = await catalog.list(base.provider, key, controller.signal)
-    } catch (error) {
-      if (!controller.signal.aborted) report(error)
-      if (modelAccessDenied(error)) return
-    } finally {
-      dispose()
-    }
-    if (io.isClosed || controller.signal.aborted) return
-    if (!result) {
-      if (
-        base.provider === 'chatgpt' ||
-        !base.model ||
-        (base.provider === 'openai' &&
-          documentedOpenAIModel(base.model).conversation === 'unsupported')
-      ) {
-        io.write('No compatible model catalog available. Check /provider and try /models again\n')
+        io.write(
+          hasSources
+            ? 'No compatible model catalogs available. Try /models again\n'
+            : 'No signed-in providers with model access. Use /login, then try /models\n',
+        )
         return
       }
-      const keep = await io.choose('Model catalog unavailable', [
-        {
-          name: `Keep ${base.model}`,
-          description: 'Saved selection; availability and capabilities are unverified',
-          value: true,
-        },
-        { name: 'Cancel', value: false },
-      ])
-      return keep ? settingsForModel(base, unknownModel(base.model)) : undefined
-    }
-    const remember = (): void => {
-      for (const key of knownModels.keys())
-        if (key.startsWith(`${base.provider}:`)) knownModels.delete(key)
-      host?.invalidateContext()
-      io.setContext?.(undefined, false)
-      for (const model of result!.models)
-        knownModels.set(modelKey(base.provider, model.id, base.chatgptAccountId), model)
-    }
-    remember()
-    if (result.warning) io.write(`${result.warning}. Showing a stale cached catalog\n`)
-    let search = ''
-    for (;;) {
-      const choices = result.models.map(model => ({
-        name: base.provider === 'chatgpt' ? model.name : model.id,
-        description: `${model.name} · conversation ${model.conversation} · tools ${model.tools} · reasoning ${model.reasoning}`,
-        searchTerms: [model.name, base.provider],
-        value: model.id,
+      const choices = [...models.entries()].map(([value, { source, model, state }]) => ({
+        name: source.provider === 'chatgpt' ? model.name : model.id,
+        description: [
+          source.label,
+          state === 'fresh' ? undefined : state,
+          'conversation ' + model.conversation,
+          'tools ' + model.tools,
+          'reasoning ' + model.reasoning,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        searchTerms: [model.id, model.name, source.label, source.provider],
+        value,
       }))
-      const selection = await io.chooseSearchable(
-        `Models · ${base.provider} · ${result.state}`,
-        choices,
-        {
+      for (;;) {
+        const selection = await io.chooseSearchable('Models · all available providers', choices, {
           query: search,
           initialIndex: Math.max(
             0,
-            choices.findIndex(choice => choice.value === base.model),
+            choices.findIndex(choice => choice.value === currentKey),
           ),
           refresh: true,
-        },
-      )
-      if (selection === undefined) return
-      search = selection.query
-      if (selection.kind === 'refresh') {
-        const refreshController = new AbortController()
-        const cleanup = io.onCancel(() => refreshController.abort())
-        try {
-          result = await catalog.list(base.provider, key, refreshController.signal, true)
-          remember()
-          if (result.warning) io.write(`${result.warning}. Showing stale cached models\n`)
-        } catch (error) {
-          if (!refreshController.signal.aborted) report(error)
-          if (modelAccessDenied(error)) return
-        } finally {
-          cleanup()
+        })
+        if (!selection || io.isClosed) return
+        search = selection.query
+        if (selection.kind === 'refresh') {
+          refresh = true
+          break
         }
-        if (io.isClosed || refreshController.signal.aborted) return
-        continue
-      }
-      const model = result.models.find(model => model.id === selection.value)
-      if (!model) continue
-      if (model.conversation === 'unknown') {
-        const use = await io.choose(`Text conversation compatibility is unverified · ${model.id}`, [
+        const picked = models.get(selection.value)
+        if (!picked) continue
+        const { source, model } = picked
+        if (model.conversation === 'unknown') {
+          const use = await io.choose(
+            'Text conversation compatibility is unverified · ' + model.id,
+            [
+              {
+                name: 'Back to models',
+                description: 'Choose a documented conversation model',
+                value: false,
+              },
+              {
+                name: 'Use this unverified model',
+                description: 'Requests to ' + source.label + ' may fail',
+                value: true,
+              },
+            ],
+          )
+          if (!use) continue
+        }
+        if (io.isClosed) return
+        if (model.tools === 'unknown')
+          io.write('Tool capabilities are unknown; this model will use chat only\n')
+        if (model.reasoning === 'unknown')
+          io.write('Reasoning capabilities are unknown; using provider default\n')
+        return settingsForModel(
           {
-            name: 'Back to models',
-            description: 'Choose a documented conversation model',
-            value: false,
+            ...base,
+            provider: source.provider,
+            ...(source.accountId ? { chatgptAccountId: source.accountId } : {}),
+            ...(selection.value === currentKey ? {} : { model: '', reasoning: 'default' }),
           },
-          {
-            name: 'Use this unverified model',
-            description: `This provider’s catalog does not verify compatibility with ${base.provider === 'openai' ? 'Responses' : 'text chat'}. Requests may fail`,
-            value: true,
-          },
-        ])
-        if (!use) continue
+          model,
+        )
       }
-      if (model.tools === 'unknown')
-        io.write('Tool capabilities are unknown; this model will use chat only\n')
-      if (model.reasoning === 'unknown')
-        io.write('Reasoning capabilities are unknown; using provider default\n')
-      return settingsForModel(base, model)
     }
   }
   const save = async (
@@ -898,24 +1026,6 @@ async function runManagedApplication(
     if (settings.reviewer) defaults.reviewer = settings.reviewer
     await preferences.save(defaults)
     settings = defaults
-  }
-  const configureProviderModel = async (): Promise<void> => {
-    const configured = await setupProvider(activeSettings ?? settings)
-    if (!configured || io.isClosed) return
-    const model = await chooseModel(configured)
-    if (io.isClosed) return
-    if (model) {
-      await save(model)
-      selected = { fresh: true, preservePlan: true }
-    } else if (
-      (!host && configured.provider !== settings.provider) ||
-      configured.provider === 'chatgpt'
-    ) {
-      // Keep a completed provider choice after cancelling model selection, so
-      // /models can continue setup without a wizard loop or storing credentials.
-      await save(configured)
-      if (!host) io.setDraft?.(configured.provider)
-    }
   }
   const configureChatGptAccount = async (): Promise<void> => {
     const current =
@@ -949,32 +1059,13 @@ async function runManagedApplication(
       return
     }
     if (action === 'logout' && active) {
-      host?.revokeApprovalEnrollment()
-      io.setApprovalMode?.('manual')
-      accountGeneration = randomUUID()
-      await host?.disableCommands()
-      const result = await chatgptAuth.signOut(active.id)
-      chatgptModels.clear()
-      for (const key of knownModels.keys()) if (key.startsWith('chatgpt:')) knownModels.delete(key)
-      host?.invalidateContext()
-      io.setContext?.(undefined, false)
-      io.write(
-        result.revoked
-          ? 'ChatGPT signed out. Renewable session revoked; local tokens cleared.\n'
-          : 'ChatGPT signed out locally. Remote revocation is unconfirmed; review connected apps in ChatGPT settings.\n',
-      )
+      await signOutChatGpt(active.id)
       return
     }
-    const account = await chooseChatGptAccount(io, chatgptAuth, current)
+    const account = await loginChatGpt(current)
     if (!account || io.isClosed) return
-    host?.revokeApprovalEnrollment()
-    io.setApprovalMode?.('manual')
-    accountGeneration = randomUUID()
-    await host?.disableCommands()
-    chatgptModels.clear()
-    for (const key of knownModels.keys()) if (key.startsWith('chatgpt:')) knownModels.delete(key)
-    host?.invalidateContext()
-    io.setContext?.(undefined, false)
+    if (current && current !== account.id && host?.session.provider === 'chatgpt')
+      await invalidateChatCredential('chatgpt', current)
     const configured = {
       ...(activeSettings ?? settings),
       provider: 'chatgpt' as const,
@@ -984,7 +1075,7 @@ async function runManagedApplication(
       reasoningCapabilities: [],
       enableTools: false,
     }
-    const model = await chooseModel(configured)
+    const model = await chooseModel(configured, account.id)
     if (model) {
       await save(model)
       selected = { fresh: true, preservePlan: true }
@@ -1544,6 +1635,7 @@ async function runManagedApplication(
     preservePlan?: boolean
   }): Promise<boolean> => {
     if (!selection.resume && !settings.model) return false
+    if (!selection.resume) requireConnectedProvider(settings.provider)
     const capabilityNotice = selection.resume ? undefined : await hydrateModel()
     if (capabilityNotice === false) return false
     startupStage(selection.resume ? 'Restoring conversation…' : 'Preparing conversation…')
@@ -1566,6 +1658,8 @@ async function runManagedApplication(
       previousHost = host
     try {
       const session = selection.resume ? await store.load(selection.resume) : fresh!
+      if (selection.resume) requireConnectedProvider(session.provider)
+
       if (session.provider === 'chatgpt') {
         const account = await chatgptAuth.select(session.chatgptAccountId!)
         if (!account.planUsageEnabled)
@@ -1693,8 +1787,7 @@ async function runManagedApplication(
       effective.imageCapability = metadata?.vision ?? 'unknown'
       if (metadata?.modelCapabilities) effective.imageModelCapabilities = metadata.modelCapabilities
       const generation = accountGeneration
-      const accountAvailable = (): boolean =>
-        session.provider !== 'chatgpt' || accountGeneration === generation
+      const accountAvailable = (): boolean => accountGeneration === generation
       if (session.provider === 'chatgpt') effective.chatgptIsCurrent = accountAvailable
       const rawProvider = providerFactory(session, effective, env)
       const provider =
@@ -1898,7 +1991,7 @@ async function runManagedApplication(
     if (activeSkills && !io.compactStartup) io.write(`${SKILLS_DISCLOSURE}\n`)
     if (activeMemory && !io.compactStartup)
       io.write(`Memory enabled for this launch\n${MEMORY_DISCLOSURE}\n`)
-    // Every launch begins in a clean composer, even before the first provider setup.
+    // Every launch begins in a clean composer, even before the first model selection.
     if (!settings.model) {
       if (io.setDraft) io.setDraft(settings.provider)
       else if (settings.provider !== 'chatgpt' || settings.chatgptAccountId)
@@ -1913,24 +2006,9 @@ async function runManagedApplication(
         )
     }
     if (!settings.model && !io.compactStartup)
-      io.write('vivi · fresh conversation · use /provider to set up, then /models and /effort\n')
-    // Offer the existing minimal setup once per unconfigured interactive launch.
-    // Cancellation returns to a clean composer; explicit commands can retry.
-    if (!settings.model && !options.resume && options.prompt === undefined && !io.isClosed) {
-      finishStartup()
-      io.setControlMode?.(true, 'Provider')
-      try {
-        await configureProviderModel()
-      } catch (error) {
-        report(error)
-      } finally {
-        try {
-          await io.showControlOutput?.(true)
-        } finally {
-          io.setControlMode?.(false)
-        }
-      }
-    }
+      io.write(
+        'vivi · fresh conversation · use /login to add a provider or /models to choose a model\n',
+      )
     for (;;) {
       if (io.isClosed) {
         if (io.failed) await io.readLine('')
@@ -2016,7 +2094,8 @@ async function runManagedApplication(
         if (reopenControls) await io.showControlOutput?.()
         const actions = [
           { name: 'Continue conversation', value: 'continue' },
-          { name: 'Chat provider', value: '/provider' },
+          { name: 'Log in to a provider', value: '/login' },
+          { name: 'Log out of a provider', value: '/logout' },
           {
             name: 'ChatGPT accounts',
             description: 'Choose account/workspace or sign out',
@@ -2094,7 +2173,7 @@ async function runManagedApplication(
         const sections = [
           {
             name: 'Models & providers',
-            commands: ['/models', '/effort', '/provider', '/account', '/usage', '/web'],
+            commands: ['/models', '/effort', '/login', '/logout', '/account', '/usage', '/web'],
           },
           {
             name: 'Conversation',
@@ -2148,6 +2227,10 @@ async function runManagedApplication(
       }
       try {
         if (host && /^\/queue(?:\s|$)/.test(line.trim())) {
+          if (hostAccountGeneration !== accountGeneration && /^\/queue\s+send$/.test(command)) {
+            io.write('The selected account changed. Use /queue to recover queued messages\n')
+            continue
+          }
           try {
             await runSteeringCommand(host, io, line)
           } finally {
@@ -2157,7 +2240,7 @@ async function runManagedApplication(
         }
         if (
           host?.queuedMessages.length &&
-          ['/new', '/resume', '/provider', '/account', '/models', '/effort'].includes(command)
+          ['/new', '/resume', '/account', '/models', '/effort'].includes(command)
         ) {
           io.write(
             'Send or clear this conversation’s queued messages with /queue before changing conversations\n',
@@ -2166,7 +2249,7 @@ async function runManagedApplication(
         }
         if (command === '/new') {
           if (settings.model) selected = { fresh: true }
-          else io.write('Use /provider and /models to configure this fresh conversation\n')
+          else io.write('Use /login and /models to configure this fresh conversation\n')
           continue
         }
         if (command === '/resume') {
@@ -2218,8 +2301,12 @@ async function runManagedApplication(
           await configureAutoThreshold(command)
           continue
         }
-        if (command === '/provider') {
-          await configureProviderModel()
+        if (command === '/login') {
+          await login()
+          continue
+        }
+        if (command === '/logout') {
+          await logout()
           continue
         }
         if (command === '/models') {
@@ -2336,6 +2423,12 @@ async function runManagedApplication(
             io.write('Choose a provider and model before enabling trusted commands\n')
             continue
           }
+          if (hostAccountGeneration !== accountGeneration && /^\/commands\s+on$/.test(command)) {
+            io.write(
+              'The selected account changed. Use /new or /models before enabling trusted commands\n',
+            )
+            continue
+          }
           await runCommandControl(host, io, command)
           io.setContext?.(undefined, host.canCompact)
           if (/^\/commands\s+off$/.test(command)) activeCommands = false
@@ -2384,13 +2477,13 @@ async function runManagedApplication(
           continue
         }
         if (command === '/compact') {
-          if (
-            host &&
-            host.session.provider === 'chatgpt' &&
-            hostAccountGeneration !== accountGeneration
-          ) {
+          if (host && hostAccountGeneration !== accountGeneration) {
+            const label =
+              host.session.provider === 'chatgpt' ? 'ChatGPT account' : 'provider credential'
             io.write(
-              'The selected ChatGPT account changed. Use /new or /models before compacting; no request was sent.\n',
+              'The selected ' +
+                label +
+                ' changed. Use /new or /models before compacting; no request was sent.\n',
             )
             continue
           }
@@ -2406,6 +2499,10 @@ async function runManagedApplication(
         if (command === '/context') {
           if (!host) {
             io.write('Choose a model before measuring context\n')
+            continue
+          }
+          if (hostAccountGeneration !== accountGeneration) {
+            io.write('The selected account changed. Use /new or /models before measuring context\n')
             continue
           }
           await refreshChatContext(host, io)
@@ -2513,13 +2610,10 @@ async function runManagedApplication(
         }
         if (!line.trim()) continue
         if (!host) {
-          io.write('Use /provider and /models before sending a message\n')
+          io.write('Use /login and /models before sending a message\n')
           continue
         }
-        if (
-          hostAccountGeneration !== accountGeneration &&
-          (host.session.provider === 'chatgpt' || settings.provider === 'chatgpt')
-        ) {
+        if (hostAccountGeneration !== accountGeneration) {
           io.write(
             'The selected account changed. Use /new or /models before sending another message; no previous-account request was sent.\n',
           )

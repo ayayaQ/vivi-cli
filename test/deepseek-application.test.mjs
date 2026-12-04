@@ -89,9 +89,9 @@ test('DeepSeek Auto setup saves the supported reviewer for future conversations'
   assert.equal(JSON.parse(await readFile(join(f.directory, 'preferences.json'))).reviewer, 'openai')
   assert.equal(f.providers[0].session.provider, 'deepseek')
 })
-test('chat setup preserves independently selected web Disabled', async t => {
+test('model selection preserves independently selected web Disabled', async t => {
   const f = await fixture(t, { webProvider: 'disabled' })
-  const io = ioFixture({ lines: ['/provider', '/exit'], choices: ['deepseek', 'current', 'deepseek-flash'] })
+  const io = ioFixture({ lines: ['/models', '/exit'], choices: ['deepseek:deepseek-flash'] })
   assert.equal(await f.run(io), 0)
   const saved = JSON.parse(await readFile(join(f.directory, 'preferences.json')))
   assert.equal(saved.provider, 'deepseek'); assert.equal(saved.webProvider, 'disabled'); assert(!f.loads.includes('deepseek-web'))
