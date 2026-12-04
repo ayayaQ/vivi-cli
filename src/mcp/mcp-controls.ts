@@ -54,6 +54,16 @@ export async function manageMcp(
     )
     return value === undefined ? undefined : value || initial || ''
   }
+  const connectAdded = async (id: string, revision: string): Promise<void> => {
+    io.write(`MCP ${id} saved. Starting connection setup\n`)
+    const connected = await setup.connect(id, io, controller.signal, undefined, undefined, revision)
+    const status = manager.statuses().find(value => value.server.id === id)
+    io.write(
+      connected
+        ? `MCP ${id} connected · tools ${status?.snapshot?.categories.tools.state} · ${status?.snapshot?.categories.tools.entries.length ?? 0} metadata entries\n`
+        : `MCP ${id} is saved but disconnected${status?.message ? `: ${status.message}` : ''}\n`,
+    )
+  }
   const add = async (): Promise<void> => {
     const id = await text('Local server ID (a-z, 0-9, underscore or hyphen; max 16)')
     if (id === undefined || !id.trim()) return
@@ -101,18 +111,14 @@ export async function manageMcp(
     )
     if (environment === undefined) return
     const server = validateMcpServer({ id, label, executable, args, cwd, protocol, environment })
-    const save = await choose(
-      'Save a disabled MCP server? Starting requires a separate fresh approval',
-      [
-        { name: 'Cancel', value: false },
-        { name: `Add ${server.id} disabled`, value: true },
-      ],
-    )
+    const revision = manager.configurationRevision()
+    const save = await choose('Add this MCP server and continue to startup approval?', [
+      { name: 'Cancel', value: false },
+      { name: `Add ${server.id}`, value: true },
+    ])
     if (save && !controller.signal.aborted && !io.isClosed) {
-      await manager.configure(server)
-      io.write(
-        `MCP server ${server.id} saved disabled. Use Enable and connect for a fresh startup approval\n`,
-      )
+      const configuration = await manager.configure(server, revision)
+      await connectAdded(server.id, configuration.revision)
     }
   }
   const addHttp = async (): Promise<void> => {
@@ -148,16 +154,14 @@ export async function manageMcp(
         { name: 'Cancel', value: false },
         {
           name: 'Add server',
-          description: 'Save disabled, then choose Connect; sign-in is discovered when needed',
+          description: 'Save and continue to connection approval and sign-in when needed',
           value: true,
         },
       ],
     )
     if (save && !controller.signal.aborted && !io.isClosed) {
-      await setup.addHttp({ id, endpoint, allowLoopbackHttp }, revision)
-      io.write(
-        `MCP ${server.id} saved disabled. Choose Connect to use it; technical overrides are in Advanced\n`,
-      )
+      const savedRevision = await setup.addHttp({ id, endpoint, allowLoopbackHttp }, revision)
+      await connectAdded(id, savedRevision)
     }
   }
   const configureOAuth = async (serverId: string): Promise<void> => {

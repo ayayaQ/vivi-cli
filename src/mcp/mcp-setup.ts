@@ -58,6 +58,7 @@ export interface McpSetupExecutionContext {
   readonly io: ChatIO
   assertCurrent(): void
   approve(request: ApprovalRequest, signal: AbortSignal): Promise<boolean>
+  /** Persist admission before a mutation and any earlier receipt before the next phase. */
   beforeEffect(): Promise<void>
   settle(result: ToolResult): Promise<void>
   /** Immediate known evidence, retained even when later settlement fails. */
@@ -206,7 +207,9 @@ export class McpSetupService {
         confirmedOutcome: true,
         knownEffects: receipts,
         effectReceipt: receipt,
-        ...(receipts.some(value => value.kind === 'connected') ? { requestSent: true } : {}),
+        ...(receipts.some(value => value.kind === 'connected')
+          ? { connected: true, requestSent: true }
+          : {}),
         ...(configuration?.kind === 'configuration-saved'
           ? {
               configSaved: true,
@@ -261,15 +264,16 @@ export class McpSetupService {
         server: input.server ?? existing!,
         affectedServerIds,
       })
+      let connectionRevision = input.expectedRevision
       const assertRevision = async (): Promise<void> => {
         assertCurrent()
-        if ((await this.manager.localStatuses()).revision !== input.expectedRevision)
+        if ((await this.manager.localStatuses()).revision !== connectionRevision)
           throw new Error('MCP setup revision changed')
         assertCurrent()
       }
       const description = `Review this exact MCP setup proposal. ${
         input.action === 'add'
-          ? 'Save one disabled HTTPS entry. This does not connect, sign in or install anything.'
+          ? 'Save one HTTPS entry and proceed to the trusted connection controls. The exact connection and any browser sign-in still need fresh human approval.'
           : input.action === 'remove'
             ? 'Remove this local saved entry and clear its local authority. This does not revoke issuer-side grants.'
             : input.action === 'logout'
@@ -321,7 +325,7 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
                 // initial proposal too, rather than adopting a newer endpoint.
                 return (
                   !!manager.configurationRevision() &&
-                  manager.configurationRevision() !== input.expectedRevision
+                  manager.configurationRevision() !== connectionRevision
                 )
               } catch {
                 return true
@@ -344,10 +348,7 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
           },
         })
         let completed = false
-        if (input.action === 'add') {
-          await this.addHttp(input.server!, input.expectedRevision, lifecycle)
-          completed = true
-        } else if (input.action === 'remove') {
+        if (input.action === 'remove') {
           await this.remove(input.id, input.expectedRevision, lifecycle, oauthLifecycle)
           completed = true
         } else if (input.action === 'logout') {
@@ -355,12 +356,22 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
           completed = true
           observe({ kind: 'logged-out', serverId: input.id, revision: input.expectedRevision })
         } else {
+          if (input.action === 'add') {
+            connectionRevision = await this.addHttp(
+              input.server!,
+              input.expectedRevision,
+              lifecycle,
+            )
+            // Persist the save receipt before the separate connection/sign-in phase.
+            await context.beforeEffect()
+            await assertRevision()
+          }
           const connected = await (input.action === 'login'
             ? this.login(input.id, io, signal, undefined, oauthLifecycle)
-            : this.connect(input.id, io, signal, undefined, oauthLifecycle))
+            : this.connect(input.id, io, signal, undefined, oauthLifecycle, connectionRevision))
           completed = connected
           if (connected)
-            observe({ kind: 'connected', serverId: input.id, revision: input.expectedRevision })
+            observe({ kind: 'connected', serverId: input.id, revision: connectionRevision })
         }
         result = receipt
           ? known(completed)
@@ -433,7 +444,7 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
     input: McpSetupHttpInput,
     expectedRevision?: string,
     lifecycle?: McpConfigurationLifecycle,
-  ): Promise<void> {
+  ): Promise<string> {
     const server = validateMcpServer({
       transport: 'http',
       id: input.id,
@@ -442,7 +453,7 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
       protocol: input.protocol ?? 'auto',
       allowLoopbackHttp: input.allowLoopbackHttp ?? false,
     })
-    await this.manager.configure(server, expectedRevision, lifecycle)
+    return (await this.manager.configure(server, expectedRevision, lifecycle)).revision
   }
   async connect(
     id: string,
@@ -450,9 +461,22 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
     signal: AbortSignal,
     mode?: 'session-only',
     lifecycle?: McpOAuthOperationLifecycle,
+    expectedRevision?: string,
   ): Promise<boolean> {
+    const reviewedLifecycle = lifecycle
+    if (expectedRevision !== undefined) {
+      lifecycle = {
+        effect: receipt => reviewedLifecycle?.effect(receipt),
+        assertCurrent: () => {
+          reviewedLifecycle?.assertCurrent()
+          if (this.manager.configurationRevision() !== expectedRevision)
+            throw new Error('MCP configuration changed; review the current configuration')
+        },
+      }
+    }
     await this.manager.reload()
     signal.throwIfAborted()
+    lifecycle?.assertCurrent()
     const server = this.manager.statuses().find(status => status.server.id === id)?.server
     if (!server) throw new Error('MCP server is no longer configured')
     if (
@@ -466,7 +490,7 @@ Exact proposal: ${mcpDisplayJson(proposal)}`
         if (saved !== undefined) return saved
       } catch (error) {
         if (
-          lifecycle ||
+          reviewedLifecycle ||
           !(error instanceof McpOAuthStoreError) ||
           !['unavailable', 'needs-sign-in'].includes(error.code)
         )

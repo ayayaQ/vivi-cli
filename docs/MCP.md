@@ -2,25 +2,29 @@
 
 ## HTTPS setup
 
-Use `/mcp` to add an HTTPS server URL and name, then choose Connect or Sign in.
-The same provider-independent controls are available as `vivi mcp add NAME URL`,
-`list`, `connect`, `login`, `logout`, and `remove`. Add saves a disabled entry;
-no model or API key is needed. New HTTP servers use automatic protocol
-compatibility; exact `2026-07-28` and legacy overrides are in Advanced or
-`--protocol`. Existing pins are preserved; choose Automatic in Advanced to
-explicitly change an existing HTTP pin.
+Use `/mcp` to add an HTTPS server URL and name. Vivi saves the entry and starts
+connection approval, then guides you through browser sign-in if the server
+requires it. Send a message in the same chat once discovery finishes to use the
+ready tools. If you decline connection or cancel sign-in, the saved entry remains
+available in `/mcp`.
+
+The provider-independent `vivi mcp add NAME URL` command also starts setup in
+an interactive terminal. Its connection closes when the command exits.
+Noninteractive add saves a disabled entry. The other commands are `list`,
+`connect`, `login`, `logout`, and `remove`. No model or API key is needed.
+New HTTP servers use automatic protocol compatibility. Use Advanced or
+`--protocol` to select exact `2026-07-28` or legacy compatibility. Choose
+Automatic in Advanced to change an existing pin.
 
 You can also ask the agent to add an MCP URL or start guided setup. `mcp_list`
 reads fresh local entries, status and configuration revision without starting a
 process, refreshing metadata, signing in or making a network request. It works
-in Plan. `mcp_setup` proposes one add/connect/login/logout/remove action through
-the same trusted service as `/mcp` and the CLI. Each exact proposal needs fresh
-human approval, including in Auto; Plan cannot run setup actions. Add saves a
-disabled HTTPS entry. Connection and account-access approvals remain with you.
-The agent cannot supply credentials, arbitrary headers/settings or executable,
-download and installation commands. Newly connected tools are available on the
-next turn. Setup is offered only when interactive human review and durable local
-outcome evidence are available.
+in Plan. `mcp_setup` uses the same trusted service as `/mcp` and the CLI. It
+requires interactive review and durable local outcome evidence. Each proposal
+needs fresh human approval, including in Auto. Use Execute mode for setup.
+After the agent adds or connects a server, Vivi refreshes the tools for the
+next model round within the same turn. You approve the endpoint and grant
+account access in the browser when needed.
 
 Setup evidence records accepted proposals, durable intent and confirmed effects
 separately from transcript checkpoints. Cancellation or a failed cleanup cannot
@@ -31,8 +35,9 @@ setup is never resumed or replayed automatically; inspect `/mcp` before retrying
 
 For local stdio servers, Advanced can add an already installed executable,
 its separate arguments, working directory and explicit legacy or pinned modern
-protocol. Entries start disabled every launch. Enable requires fresh human
-approval showing that exact launch; Disable closes the owned process tree.
+protocol. Adding the entry leads directly to approval of the exact launch.
+Entries start disabled on subsequent launches. Disconnect closes the owned
+process tree.
 For Bun servers, use `--no-install` followed by an absolute installed JS/TS
 script path and its separate arguments. Inline code and package commands are unsupported.
 Windows Node servers should explicitly allow `SYSTEMROOT` (included in the minimal

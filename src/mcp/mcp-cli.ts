@@ -26,9 +26,10 @@ export const MCP_HELP = `Usage: vivi mcp add NAME URL [options]
   --session-only              Use RAM-only sign-in for login/connect
   --help                      Show this help
 
-No model, provider or API key is needed. Add saves a disabled HTTP server.
-List reads local configuration only. Login and connect need an interactive
-terminal, fresh human trust approval and browser consent when sign-in is needed.
+No model, provider or API key is needed. Interactive add saves the HTTP server
+and starts connection setup. Noninteractive add saves a disabled server.
+List reads local configuration only. Connections need an interactive terminal,
+fresh human trust approval and browser consent when sign-in is needed.
 Logout and remove clear local authority; they do not revoke the issuer's grant.
 Approved sign-in is saved securely when OS credential storage is available.
 Restarting needs fresh Connect approval; eligible tokens refresh without setup.
@@ -194,6 +195,7 @@ export async function runMcpCli(
       return 0
     }
     dispose = io.onCancel(() => controller.abort())
+    const interactiveAdd = options.action === 'add' && io.canAutoReview === true && !io.isClosed
     if (
       (options.action === 'login' || options.action === 'connect') &&
       (io.canAutoReview !== true || io.isClosed)
@@ -203,7 +205,7 @@ export async function runMcpCli(
       )
       return 1
     }
-    if (options.action !== 'add' && options.action !== 'list') {
+    if (interactiveAdd || (options.action !== 'add' && options.action !== 'list')) {
       const registerMcpSecrets = (values: readonly string[]): void => {
         const fresh = values.filter(value => value && !secrets.includes(value))
         secrets.push(...fresh)
@@ -235,8 +237,8 @@ export async function runMcpCli(
     controller.signal.throwIfAborted()
     const service = new McpSetupService(manager, oauth)
     switch (options.action) {
-      case 'add':
-        await service.addHttp(
+      case 'add': {
+        const revision = await service.addHttp(
           {
             id: options.id!,
             endpoint: options.endpoint!,
@@ -246,10 +248,29 @@ export async function runMcpCli(
           },
           manager.configurationRevision(),
         )
+        if (interactiveAdd) {
+          io.write(`MCP server ${mcpDisplayJson(options.id)} saved. Starting connection setup\n`)
+          const connected = await service.connect(
+            options.id!,
+            io,
+            controller.signal,
+            undefined,
+            undefined,
+            revision,
+          )
+          if (controller.signal.aborted || io.isClosed) return 130
+          io.write(
+            connected
+              ? 'MCP connected for this command; the connection closes on exit\n'
+              : 'MCP server is saved but disconnected\n',
+          )
+          return connected ? 0 : 1
+        }
         io.write(
           `MCP server ${mcpDisplayJson(options.id)} saved disabled. Run vivi mcp connect ${options.id} for reviewed setup\n`,
         )
         return 0
+      }
       case 'list': {
         const snapshot = service.list()
         if (!snapshot.servers.length)

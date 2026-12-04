@@ -336,7 +336,7 @@ export class McpManager {
     server: McpServerConfig,
     expectedRevision?: string,
     lifecycle?: McpConfigurationLifecycle,
-  ): Promise<void> {
+  ): Promise<McpConfiguration> {
     lifecycle?.assertCurrent()
     this.assertOpen()
     await this.reload()
@@ -344,7 +344,7 @@ export class McpManager {
       throw new Error('MCP configuration changed; review the current configuration')
     if (this.configuration.servers.some(value => value.id === server.id))
       throw new Error('That MCP server ID already exists; remove it before adding a replacement')
-    await this.saveConfiguration(
+    return this.saveConfiguration(
       [...this.configuration.servers, server],
       expectedRevision ?? this.configuration.revision,
       lifecycle,
@@ -389,7 +389,7 @@ export class McpManager {
     servers: readonly McpServerConfig[],
     expectedRevision: string,
     lifecycle?: McpConfigurationLifecycle,
-  ): Promise<void> {
+  ): Promise<McpConfiguration> {
     let updated: McpConfiguration,
       durabilityUnverified = false
     lifecycle?.assertCurrent()
@@ -443,6 +443,7 @@ export class McpManager {
     }
     if (durabilityUnverified || receiptFailed || cleanupFailed)
       throw new McpConfigurationChangeError(updated, durabilityUnverified)
+    return updated
   }
   async connect(
     id: string,
