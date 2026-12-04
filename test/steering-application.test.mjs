@@ -13,7 +13,7 @@ test('queued input cannot cross conversation/account/model ownership; clearing e
   const directory = await mkdtemp(join(tmpdir(), 'vivi-steering-app-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   await new PreferenceStore(directory).save({ ...DEFAULT_PREFERENCES, model: 'gpt-5.1', enableTools: false, enableNotes: false })
-  const lines = ['Start', '/new', '/resume', '/account', '/models', '/effort', '/queue', '/queue clear', '/new', 'Fresh', '/exit']
+  const lines = ['Start', '/new', '/clear', '/resume', '/account', '/models', '/effort', '/queue', '/queue clear', '/clear', 'Fresh', '/exit']
   const sessions = [], inputs = [], outputs = []
   let steering, cancel, providerCalls = 0
   const io = {
@@ -33,7 +33,7 @@ test('queued input cannot cross conversation/account/model ownership; clearing e
     tuiIO: io, providerFactory, credentials: { async load() {}, async status() { return { available: false, label: 'Inert' } }, async save() {} }
   }), 0)
   assert.equal(providerCalls, 2)
-  assert.equal(outputs.filter(text => text.includes('before changing conversations')).length, 5)
+  assert.equal(outputs.filter(text => text.includes('before changing conversations')).length, 6)
   assert(outputs.some(text => text.includes('Stay here')))
   assert.equal(new Set(sessions.map(session => session.id)).size, 2)
   assert.deepEqual(inputs[1].messages.filter(message => message.kind === 'message' && message.role === 'user').map(message => message.content), ['Fresh'])

@@ -29,7 +29,7 @@ const offlineChatGptAuth: ChatGptAuth = {
 
 test('Ctrl+P opens real settings subviews, returns to filtered commands and leaves the conversation clean', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-control-modal-'))
-  const setup = await createTestRenderer({ width: 110, height: 36, kittyKeyboard: true, exitOnCtrlC: false,
+  const setup = await createTestRenderer({ width: 80, height: 28, kittyKeyboard: true, exitOnCtrlC: false,
     exitSignals: [], consoleMode: 'disabled' })
   const io = new OpenTuiIO(setup.renderer)
   const node = (id: string) => setup.renderer.root.findDescendantById(id)!
@@ -68,7 +68,13 @@ test('Ctrl+P opens real settings subviews, returns to filtered commands and leav
     expect(setup.captureCharFrame()).toContain('Workspace')
     setup.mockInput.pressEscape(); await waitFor('Commands')
     await search('help'); await waitFor('Settings / Help')
-    setup.mockInput.pressKey('pagedown'); await frame()
+    const help = setup.captureCharFrame()
+    expect(help).toContain('Keyboard shortcuts')
+    expect(help).toContain('Ctrl+P   Browse all actions')
+    expect(help).toContain('Slash commands')
+    expect(help).toContain('/resume  Reopen a saved conversation')
+    expect(help).toContain('Shell commands')
+    expect(help).toContain('Output is saved and sent to your provider.')
     setup.mockInput.pressEscape(); await waitFor('Commands')
     setup.mockInput.pressEscape()
     await setup.waitForFrame(() => !node('vivi-control-overlay')); await frame()
@@ -126,7 +132,7 @@ test('direct slash commands and footer shortcuts share modal settings, preserve 
       expect(transcript.getChildren().length).toBe(initial)
     }
     for (const [slash, heading, content] of [['/context', 'Context', 'Input tokens'], ['/session', 'Session', 'Workspace'],
-      ['/help', 'Help', 'Commands and shortcuts'], ['/usage', 'ChatGPT usage', 'Manage your plan'],
+      ['/help', 'Help', 'Keyboard shortcuts'], ['/usage', 'ChatGPT usage', 'Manage your plan'],
       ['/queue', 'Queue', 'No queued messages'], ['/instructions', 'Instructions', 'Project instructions'],
       ['/not-a-command', 'Not-a-command', 'Unknown slash command']]) {
       await command(slash!); await modal(heading!)

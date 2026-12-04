@@ -210,8 +210,10 @@ test('unsuccessful vault deletion blocks the credential for this launch and can 
     await remove(provider)
   }
   const io = fakeIO(['openai', 'openai'], [], ['/logout', '/models', '/logout', '/exit'])
-  assert.equal(await run(directory, io, services), 0)
+  assert.equal(await run(directory, io, services, defaultFactory, [], { OPENAI_API_KEY: 'offline-environment-key' }), 0)
+  assert.match(io.output, /OpenAI signed out for this launch\.\nRemove OPENAI_API_KEY from your environment[^\n]*\nSaved API key removal could not be verified/)
   assert.match(io.output, /Fixture vault locked/)
+  assert.match(io.output, /No API key remains in OS credential storage/)
   assert.equal(io.searches.length, 0)
   assert.equal(attempts, 2)
   assert.equal(services.vault.has('openai'), false)

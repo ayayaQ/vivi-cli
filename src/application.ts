@@ -202,7 +202,7 @@ export async function chooseEffort(
 const COMMAND_HELP = `${USER_SHELL_DISCLOSURE}\nEnter submits; Ctrl+J adds a line. Shift/Alt+Enter also adds a line when the terminal reports it. Up/Down browses the last 100 prompts across workspaces and launches, from the first/last composer row. Down restores your draft. Tab completes slash commands above the composer.
 Large text pastes collapse into removable blocks; paste the same text again beside its block to expand. Ctrl+V or Alt+V pastes clipboard images with thumbnails (vision model and workspace tools required).
 /login saves provider credentials; /logout removes them; /web independently selects Direct, DeepSeek or Disabled; /reviewer changes the saved Auto reviewer; /models searches models across signed-in providers; /effort selects supported reasoning.
-/new starts fresh; /resume explicitly resumes a local session; /rename names the current session; /notes changes the session-note default for new conversations.
+/new or /clear starts a fresh conversation; /resume explicitly resumes a local session; /rename names the current session; /notes changes the session-note default for new conversations.
 /memories manages this launch’s app-wide saved context and its future-launch default; it is plaintext locally and sent to the selected provider when enabled.
 /mode chooses Manual / Auto review / Skip permissions / Plan for this conversation. /mode plan enters read-only planning; /mode manual returns to human-reviewed execution.
 Shift+Tab cycles Manual / Auto review / Skip permissions / Plan in the idle composer and preserves your draft; selecting Auto enables it immediately.
@@ -219,8 +219,32 @@ Enter while working queues a message; Ctrl+Enter or Interrupt & send cancels fir
 /queue shows retained input; /queue send sends it; /queue undo edits the latest; /queue clear removes pending input.
 Escape or Ctrl-C cancels a running turn and retains queued input. Ctrl-C while idle exits.
 Provider/model/effort changes start a fresh conversation; existing transcripts remain available with /resume.
-Keys are masked and saved only in an available OS credential store, or used for this launch after your choice.
+/login masks API keys and saves them in an available OS credential store. Environment keys are also supported.
 `
+const HELP_SECTIONS = [
+  {
+    title: 'Keyboard shortcuts',
+    body: [
+      'Enter    Send a message',
+      'Ctrl+J   Add a new line',
+      'Up/Down  Browse prompt history at the first or last line',
+      'Tab      Complete a slash command',
+      'Ctrl+P   Browse all actions',
+    ].join('\n'),
+  },
+  {
+    title: 'Slash commands',
+    body: [
+      '/new     Start a new conversation',
+      '/resume  Reopen a saved conversation',
+      '/models  Choose a model',
+    ].join('\n'),
+  },
+  {
+    title: 'Shell commands',
+    body: 'Prefix with ! to run a command outside the sandbox.\nSending approves it. Output is saved and sent to your provider.',
+  },
+]
 
 /** Navigation and host policy; the shared core owns conversation/tool execution. */
 interface ApplicationSecretRegistration {
@@ -770,16 +794,20 @@ async function runManagedApplication(
     try {
       await invalidateChatCredential(provider)
     } finally {
-      await credentials.delete(provider)
-      signedOutProviders.set(provider, 'removed')
+      try {
+        await credentials.delete(provider)
+        signedOutProviders.set(provider, 'removed')
+      } finally {
+        io.write(`${PROVIDER_LABELS[provider]} signed out for this launch.\n`)
+        if (input.env[name])
+          io.write(`Remove ${name} from your environment to stay signed out on future launches.\n`)
+        io.write(
+          signedOutProviders.get(provider) === 'removed'
+            ? 'No API key remains in OS credential storage for this provider.\n'
+            : 'Saved API key removal could not be verified. Retry /logout.\n',
+        )
+      }
     }
-    io.write(
-      PROVIDER_LABELS[provider] +
-        ' signed out.\n' +
-        (input.env[name]
-          ? 'Remove ' + name + ' from your environment to stay signed out on future launches.\n'
-          : ''),
-    )
   }
   const chooseModel = async (
     base: TuiPreferences,
@@ -2060,6 +2088,7 @@ async function runManagedApplication(
       if (io.isClosed) continue
       if (line === undefined || line.trim() === '/exit') return 0
       let command = line.trim()
+      if (command === '/clear') command = '/new'
       if (command === '/menu' || command === '/settings') {
         io.setControlMode?.(true)
         if (reopenControls) await io.showControlOutput?.()
@@ -2515,10 +2544,7 @@ async function runManagedApplication(
         }
         if (command === '/help') {
           if ((reopenControls || directControls) && io.showControlDetails)
-            await io.showControlDetails({
-              title: 'Help',
-              sections: [{ title: 'Commands and shortcuts', body: COMMAND_HELP }],
-            })
+            await io.showControlDetails({ title: 'Help', sections: HELP_SECTIONS })
           else io.write(COMMAND_HELP)
           continue
         }

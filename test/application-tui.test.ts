@@ -233,7 +233,7 @@ test('native memory manager reviews repeated writes, refreshes conflicts and mak
   } finally { io.close(); await running; setup.renderer.destroy(); await rm(directory, { recursive: true, force: true }) }
 }, 20000)
 
-test('native surface runs saved-default chat, accepted Markdown, new session and exit through the canonical host', async () => {
+test('native surface runs saved-default chat, accepted Markdown, /clear and exit through the canonical host', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'vivi-native-application-'))
   const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true,
     exitOnCtrlC: false, exitSignals: [], consoleMode: 'disabled' })
@@ -266,7 +266,7 @@ test('native surface runs saved-default chat, accepted Markdown, new session and
     await ready(state => state.kind === 'session' && state.session.history.some(message => message.content.includes('The canonical response is visible')))
     await setup.waitForFrame(frame => frame.includes('The canonical response is visible') && frame.includes('Completed'))
     expect(calls).toBe(1)
-    await setup.mockInput.typeText('/new')
+    await setup.mockInput.typeText('/clear')
     setup.mockInput.pressEnter()
     await ready(state => state.kind === 'session' && state.session.id !== ids[0])
     await setup.waitForFrame(frame => frame.startsWith('vivi') && !frame.includes('The canonical response is visible'))

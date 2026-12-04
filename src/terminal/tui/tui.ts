@@ -199,6 +199,7 @@ export const SLASH_COMMANDS = [
   { command: '/context', description: 'Show context capacity and output reserve' },
   { command: '/commands', description: 'Manage trusted workspace commands' },
   { command: '/code-mode', description: 'Turn JavaScript tool queries on or off' },
+  { command: '/clear', description: 'Start a new session (alias for /new)' },
   { command: '/processes', description: 'List, inspect or stop background jobs' },
   { command: '/instructions', description: 'Inspect, reload or disable project guidance' },
   { command: '/skills', description: 'List, inspect and draft standard skills' },
