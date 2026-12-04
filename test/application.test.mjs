@@ -813,3 +813,49 @@ for (const cancel of [false, true]) test(`actual accessible one-shot compact aft
     assert.match(text, /compaction cancelled/)
   } else { assert(saved.contextCheckpoint); assert.match(text, /Context compacted/) }
 })
+
+test('full-screen chat saves approved future defaults and carries launch changes across new conversations', async t => {
+  const directory = await fixture(t)
+  const preferences = new PreferenceStore(directory)
+  await preferences.save({ ...base, model: 'gpt-5.1', enableTools: true, enableNotes: true, enableMemory: false })
+  const io = fakeIO([], [], ['Configure features', 'Check current', '/new', 'Check new', '/exit'])
+  io.canAutoReview = true
+  const requests = []
+  io.approve = async request => {
+    requests.push(request)
+    return request.call.arguments.setting !== 'skills'
+  }
+  const captures = []
+  const changes = [['memory_default', true], ['session_notes_default', false], ['skills', false], ['memory', true]]
+  const status = await run(directory, io, fakeServices(), () => ({
+    async generate(input) {
+      captures.push(input)
+      return captures.length === 1
+        ? { content: '', toolCalls: changes.map(([setting, enabled]) => ({
+            id: setting, name: 'configure_feature', arguments: { setting, enabled }
+          })) }
+        : answer('Done')
+    }
+  }), ['--reasoning', 'low', '--reasoning-capabilities', 'low'])
+  assert.equal(status, 0)
+  assert(io.sessions.some(session => session.reasoning === 'low'))
+  assert.deepEqual(requests.map(request => request.call.arguments.setting), changes.map(([setting]) => setting))
+  const saved = await preferences.load()
+  assert.equal(saved.enableMemory, true)
+  assert.equal(saved.enableNotes, false)
+  assert.equal(saved.model, 'gpt-5.1')
+  assert.equal(saved.reasoning, 'default')
+  const toolNames = captures.map(input => input.tools.map(tool => tool.name))
+  assert.equal(toolNames.length, 4)
+  assert(toolNames[1].includes('note_read'))
+  assert(!toolNames[1].includes('list_memories'))
+  assert(toolNames[2].includes('note_read'))
+  assert(toolNames[2].includes('list_memories'))
+  assert(!toolNames[3].includes('note_read'))
+  assert(toolNames[3].includes('list_memories'))
+  assert(toolNames[3].includes('list_skills'))
+  const receipts = io.results[0].history.filter(message => message.kind === 'tool_result')
+    .map(message => JSON.parse(message.content))
+  assert.deepEqual(receipts.map(receipt => receipt.status ?? receipt.error.code),
+    ['saved', 'saved', 'approval_denied', 'scheduled'])
+})

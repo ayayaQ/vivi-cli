@@ -1081,6 +1081,14 @@ async function mainInternal(
       memory,
       enableSkills: options.enableSkills,
       skills,
+      ...(!automation && options.prompt === undefined
+        ? {
+            featureSettings: {
+              isAvailable: () => accountCurrent && io?.canAutoReview === true && !io.isClosed,
+              accountRevision: () => accountRevision,
+            },
+          }
+        : {}),
       skillSaveApproval: {
         isAvailable: () =>
           accountCurrent &&

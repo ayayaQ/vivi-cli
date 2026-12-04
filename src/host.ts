@@ -114,6 +114,16 @@ import {
   reviewContainsSecret,
 } from './permissions/auto-review.js'
 import type { AutoReviewThresholdOverrides } from './permissions/auto-review-settings.js'
+import {
+  createFeatureSettingsExtension,
+  featureSettings,
+  FEATURE_SETTINGS_TOOL,
+} from './tools/feature-settings.js'
+import type {
+  CurrentFeature,
+  FeatureSetting,
+  FeatureSettingsAccess,
+} from './tools/feature-settings.js'
 import type {
   ApprovalMode,
   AutoReviewConfiguration,
@@ -709,6 +719,8 @@ export interface CliHostOptions {
   approve?(request: ApprovalRequest, signal: AbortSignal): Promise<boolean>
   /** Genuine, interactive clarification; unrelated to execution review. */
   questionHost?: CliQuestionHost
+  /** Trusted interactive availability and saved defaults, supplied by the terminal. */
+  featureSettings?: FeatureSettingsAccess
   decisionReview?: AutoReviewConfiguration
   onReviewNotice?(message: string, context?: ReviewNotice): void
   onMemoryNotice?(message: string): void
@@ -756,6 +768,7 @@ export class CliHost {
   private readonly steering = new SteeringQueue()
   private controller: AbortController | undefined
   private persistence: Promise<void> = Promise.resolve()
+  private enabledNotes: boolean
   private enabledMemory: boolean
   private reviews: AutoReviewController
   private selectedWeb: CliWebConfiguration
@@ -879,6 +892,7 @@ export class CliHost {
       (options.store instanceof FileSessionStore
         ? new FileMcpOutcomeStore(options.store.directory, options.secrets ?? [])
         : undefined)
+    this.enabledNotes = options.enableNotes ?? false
     this.enabledMemory = options.enableMemory ?? false
     this.enabledSkills = options.enableSkills ?? false
     if (this.enabledSkills && !options.skills)
@@ -1276,7 +1290,7 @@ export class CliHost {
           workspace: this.options.workspace?.directory ?? null,
           taskMode: this.taskMode,
           tools: this.options.enableTools !== false,
-          notes: this.options.enableNotes ?? false,
+          notes: this.enabledNotes,
           memory: this.enabledMemory,
           skills: this.enabledSkills,
           webRevision: this.webRevision,
@@ -1704,6 +1718,7 @@ export class CliHost {
     if (enabled && !this.options.skills) throw new Error('Skills require a host-owned skill store')
     this.enabledSkills = enabled
     this.invalidateContext()
+    this.options.featureSettings?.onLaunchChange?.('skills', enabled)
   }
   async listSkills(signal?: AbortSignal): Promise<SkillCatalog> {
     if (!this.enabledSkills || !this.options.skills)
@@ -1724,6 +1739,132 @@ export class CliHost {
     while (this.skillSaveJobs.size) await Promise.allSettled([...this.skillSaveJobs])
     await this.options.skills?.drain()
   }
+  private openFeatureSettings(
+    pending: Map<CurrentFeature, boolean>,
+    ownerSignal: AbortSignal,
+  ): ReturnType<typeof createFeatureSettingsExtension> | undefined {
+    const access = this.options.featureSettings
+    if (!access?.isAvailable() || !this.options.approve) return
+    const available: FeatureSetting[] = ['session_notes']
+    if (this.options.memory) available.push('memory')
+    if (this.options.skills) available.push('skills')
+    if (access.defaults) available.push('memory_default', 'session_notes_default')
+    const account = access.accountRevision()
+    const isCurrent = (): boolean =>
+      this.controller?.signal === ownerSignal &&
+      !ownerSignal.aborted &&
+      !this.shutdownStarted &&
+      this.taskMode === 'execute' &&
+      this.options.featureSettings === access &&
+      access.isAvailable() &&
+      access.accountRevision() === account
+    return createFeatureSettingsExtension(available, async (call, setting, enabled, signal) => {
+      const observed = (
+        body: JsonObject,
+        status: CliToolReceipt['status'],
+        effect: CliToolReceipt['effect'],
+      ): ToolResult =>
+        this.observeToolReceipt(
+          call,
+          { content: JSON.stringify(body), ...(body.success === false ? { isError: true } : {}) },
+          { status, effect },
+          'local-mutation',
+          ownerSignal,
+        )
+      let saving = false
+      try {
+        signal.throwIfAborted()
+        if (!isCurrent()) throw new Error('Feature settings are unavailable for this turn')
+        const details = featureSettings[setting]
+        const saved = setting === 'memory_default' || setting === 'session_notes_default'
+        const readCurrent = (feature: CurrentFeature): boolean =>
+          pending.get(feature) ??
+          (feature === 'memory'
+            ? this.enabledMemory
+            : feature === 'skills'
+              ? this.enabledSkills
+              : this.enabledNotes)
+        const before = saved ? await access.defaults!.read(setting) : readCurrent(setting)
+        signal.throwIfAborted()
+        if (!isCurrent()) throw new Error('Feature settings are unavailable for this turn')
+        if (before === enabled)
+          return observed(
+            { success: true, setting, enabled, status: 'unchanged' },
+            'succeeded',
+            'not_attempted',
+          )
+        const revision = (): JsonObject => ({
+          account,
+          setting,
+          enabled: saved ? before : readCurrent(setting),
+          toolset: this.toolsetRevision,
+        })
+        const result = await this.reviews.execute(
+          {
+            approval: {
+              call,
+              currentRevision: before ? 'enabled' : 'disabled',
+              description:
+                `${details.label}. Change from ${before ? 'enabled' : 'disabled'} to ${enabled ? 'enabled' : 'disabled'}. Takes effect ${details.when}.` +
+                (enabled ? `\n${details.enabledDescription}` : ''),
+            },
+            eligible: false,
+            inputData: { setting, before, after: enabled },
+            resourceRevisions: revision(),
+            currentResourceRevisions: revision,
+            isActive: isCurrent,
+          },
+          signal,
+          async assertCurrent => {
+            assertCurrent()
+            if (saved) {
+              await access.defaults!.save(setting, before, enabled, () => {
+                assertCurrent()
+                saving = true
+              })
+            } else pending.set(setting, enabled)
+            return true
+          },
+        )
+        return result
+          ? observed(
+              {
+                success: true,
+                setting,
+                enabled,
+                status: saved ? 'saved' : 'scheduled',
+                effective: details.when,
+              },
+              'succeeded',
+              'confirmed',
+            )
+          : observed(
+              {
+                success: false,
+                error: { code: 'approval_denied', message: 'This setting change was not approved' },
+              },
+              signal.aborted ? 'cancelled' : 'denied',
+              'not_attempted',
+            )
+      } catch (error) {
+        return observed(
+          {
+            success: false,
+            error: {
+              code: signal.aborted ? 'cancelled' : 'setting_change_failed',
+              message: redactSecrets(
+                error instanceof Error ? error.message : 'Setting change failed',
+                this.options.secrets ?? [],
+              ),
+            },
+          },
+          signal.aborted ? 'cancelled' : 'failed',
+          saving ? 'unknown' : 'not_attempted',
+        )
+      }
+    })
+  }
+
   private reportMemoryCapability(): void {
     if (this.enabledMemory && this.options.enableTools === false) {
       try {
@@ -1741,6 +1882,7 @@ export class CliHost {
       throw new Error('Persistent memory requires a host-owned memory store')
     this.enabledMemory = enabled
     this.invalidateContext()
+    this.options.featureSettings?.onLaunchChange?.('memory', enabled)
     this.reportMemoryCapability()
   }
   async listMemories(signal?: AbortSignal): Promise<MemoryListResult> {
@@ -3987,9 +4129,7 @@ export class CliHost {
           scope: 'outside-workspace',
           affectedData,
           review:
-            (this.options.enableNotes ?? false) && this.options.enableTools !== false
-              ? 'model-review'
-              : 'manual',
+            this.enabledNotes && this.options.enableTools !== false ? 'model-review' : 'manual',
         },
       ],
     })
@@ -3998,7 +4138,7 @@ export class CliHost {
       sessionStoreRevision: this.sessionStoreRevision,
       sessionStoreCurrent: this.options.store === store,
       noteRevision: this.current.noteRevision,
-      notesEnabled: this.options.enableNotes ?? false,
+      notesEnabled: this.enabledNotes,
       toolsEnabled: this.options.enableTools !== false,
       toolsetRevision: this.toolsetRevision,
       beforeDigest: reviewDigest(capturedBefore),
@@ -4023,7 +4163,7 @@ export class CliHost {
           currentResourceRevisions: revisions,
           isActive: () =>
             this.controller?.signal === ownerSignal &&
-            (this.options.enableNotes ?? false) &&
+            this.enabledNotes &&
             this.options.enableTools !== false,
         },
         signal,
@@ -4184,7 +4324,8 @@ export class CliHost {
       if (userShell) this.steering.claimShell(queuedId, content)
       else this.steering.claimInitial(queuedId, content, this.current.history.length)
     }
-    const enableNotes = this.options.enableNotes ?? false
+    const enableNotes = this.enabledNotes
+    const pendingFeatures = new Map<CurrentFeature, boolean>()
     const enableTools = this.options.enableTools !== false
     const taskMode = this.taskMode
     const controller = new AbortController(),
@@ -4587,6 +4728,11 @@ export class CliHost {
               },
             })
           : undefined
+      const settings =
+        enableTools && taskMode === 'execute'
+          ? this.openFeatureSettings(pendingFeatures, controller.signal)
+          : undefined
+      if (settings) owner.defer(settings.drain)
       const selectedWorkspace = this.options.workspace
       const codeRevision = this.toolsetRevision
       const codeRuns = new Set<Promise<ToolResult>>()
@@ -4648,6 +4794,7 @@ export class CliHost {
         signal.throwIfAborted()
         if (
           call.name === 'code_mode' ||
+          call.name === FEATURE_SETTINGS_TOOL ||
           !allowedTools.has(call.name) ||
           this.toolsetRevision !== codeRevision ||
           !this.options.codeMode ||
@@ -4731,7 +4878,7 @@ export class CliHost {
                   dispatchChild,
                   () => this.options.secrets ?? [],
                   trackProgram,
-                  () => [...allowedTools],
+                  () => [...allowedTools].filter(name => name !== FEATURE_SETTINGS_TOOL),
                   applyWrites,
                 ),
               ],
@@ -4752,6 +4899,7 @@ export class CliHost {
         taskMode,
         questions,
         mcpSetup,
+        settings?.extension,
       )
       if (questions) prefix.push({ kind: 'message', role: 'system', content: QUESTION_GUIDANCE })
       const allowedTools = new Set(enableTools ? toolset.tools.map(tool => tool.name) : [])
@@ -5718,6 +5866,7 @@ export class CliHost {
         },
       })
       await Promise.allSettled(codeRuns)
+      await settings?.drain()
       coreFailure = result.error
       acknowledgedEventError = result.error?.code === 'event_error' && eventFailures.length > 0
       // Await any in-flight atomic write, including a committed note whose result raced abort.
@@ -5922,7 +6071,17 @@ export class CliHost {
         this.controller = undefined
         this.activeTurn = undefined
         this.reviews.endTurn()
-        finish()
+        try {
+          for (const [setting, enabled] of pendingFeatures) {
+            if (setting === 'session_notes') {
+              this.enabledNotes = enabled
+              this.invalidateContext()
+            } else if (setting === 'memory') this.setMemoryEnabled(enabled)
+            else this.setSkillsEnabled(enabled)
+          }
+        } finally {
+          finish()
+        }
       }
     }
   }

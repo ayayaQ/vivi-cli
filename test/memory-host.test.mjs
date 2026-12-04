@@ -443,3 +443,29 @@ for (const write of [false, true]) {
     assert.equal((await memory.list()).memories.length, write ? 13 : 12)
   })
 }
+
+test('Skip permissions still asks for approval and rejects invalid or cancelled feature changes', async () => {
+  const cancellation = new AbortController()
+  const requests = []
+  const subject = host(memoryStore(), {
+    featureSettings: { isAvailable: () => true, accountRevision: () => 'account' },
+    permissionApproval: { isAvailable: () => true, accountRevision: () => 'account' },
+    async approve(request) {
+      requests.push(request)
+      cancellation.abort()
+      return true
+    },
+    provider: { async generate() {
+      return answer('', [
+        call('configure_feature', { setting: 'model', enabled: true }, 'invalid'),
+        call('configure_feature', { setting: 'memory', enabled: true }, 'cancelled'),
+      ])
+    } }
+  })
+  subject.setApprovalMode('skip')
+  assert.equal(subject.approvalMode, 'skip')
+  const result = await subject.send('Enable memory', cancellation.signal)
+  assert.equal(result.status, 'cancelled')
+  assert.equal(subject.memoryEnabled, false)
+  assert.deepEqual(requests.map(request => request.call.id), ['cancelled'])
+})
