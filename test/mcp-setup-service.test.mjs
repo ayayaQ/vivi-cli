@@ -81,17 +81,39 @@ test('fresh local projection of externally changed config disables stale status 
   assert.equal(subject.transportState.closes, closes); assert.equal(subject.invalidations.length, invalidations)
 })
 
-test('add uses exact human proposal review, durable intent and known disabled save in order', async t => {
+test('add uses exact review and durable save before reviewed connection', async t => {
   const subject = await fixture(t), originalRevision = await subject.revision()
   const response = body(await subject.run('add', { label: 'Visible\u202e label' }))
   assert.equal(response.success, true); assert.equal(response.confirmedOutcome, true); assert.equal(response.configSaved, true)
   assert.equal(response.doNotRetry, true)
   assert.equal(response.configRevision, await subject.revision()); assert.notEqual(response.configRevision, originalRevision)
-  assert.deepEqual(subject.events, ['approval', 'intent', 'configuration-saved', 'settled'])
+  assert.deepEqual(subject.events, ['approval', 'intent', 'configuration-saved', 'intent', 'approval', 'connected', 'settled'])
   assert.equal(subject.approvals[0].call.name, 'mcp_setup'); assert.equal(subject.approvals[0].call.arguments.expectedRevision, originalRevision)
-  assert.match(subject.approvals[0].description, /disabled HTTPS/); assert.match(subject.approvals[0].description, /\\u202e/)
+  assert.match(subject.approvals[0].description, /Save one HTTPS entry/); assert.match(subject.approvals[0].description, /\\u202e/)
   assert.match(subject.approvals[0].currentRevision, /^[a-f0-9]{64}$/)
-  assert.equal(subject.manager.statuses()[0].state, 'disabled'); assert.equal(subject.transportState.starts, 0)
+  assert.equal(subject.approvals[1].call.name, 'connect_mcp_server')
+  assert.equal(subject.approvals[1].call.arguments.configRevision, response.configRevision)
+  assert.equal(subject.manager.statuses()[0].state, 'connected'); assert.equal(subject.transportState.starts, 1)
+})
+
+test('denied connection leaves a confirmed saved entry and sends no network request', async t => {
+  const subject = await fixture(t, { approve: request => request.call.name === 'mcp_setup' })
+  const response = body(await subject.run())
+  assert.equal(response.success, false); assert.equal(response.configSaved, true)
+  assert.equal(response.setupIncomplete, true); assert.equal(response.connected, undefined)
+  assert.equal(subject.manager.statuses()[0].state, 'disabled'); assert.deepEqual(subject.methods, [])
+})
+
+test('changing the saved endpoint during connection review prevents startup', async t => {
+  const subject = await fixture(t, { async approve(request) {
+    if (request.call.name === 'connect_mcp_server')
+      await subject.store.save([{ ...http(), endpoint: 'https://replacement.example.test/mcp' }], await subject.revision())
+    return true
+  } })
+  const response = body(await subject.run())
+  assert.equal(response.success, false); assert.equal(response.configSaved, true)
+  assert.notEqual(response.configRevision, await subject.revision())
+  assert.deepEqual(subject.methods, []); assert.equal(subject.transportState.starts, 0)
 })
 
 for (const extra of [{ endpoint: 'http://127.0.0.1/mcp' }, { endpoint: 'https://user:password@example.test/mcp' },
@@ -207,14 +229,15 @@ test('known configuration save survives cancellation and stale owner during effe
   const controller = new AbortController()
   const subject = await fixture(t, { effect() { controller.abort(); subject.state.current = false } })
   const response = body(await subject.run('add', {}, controller.signal))
-  assert.equal(response.success, true); assert.equal(response.confirmedOutcome, true); assert.equal(response.configSaved, true)
+  assert.equal(response.success, false); assert.equal(response.confirmedOutcome, true); assert.equal(response.configSaved, true)
+  assert.equal(subject.transportState.starts, 0)
   assert.equal(subject.settlements.length, 1); assert.equal(response.configRevision, await subject.revision())
 })
 
 test('host settlement failure leaves immediate known receipt available', async t => {
   const subject = await fixture(t, { settle() { throw new Error('Synthetic receipt persistence failure') } })
   await assert.rejects(subject.run(), /receipt persistence/)
-  assert.equal(subject.effects.length, 1); assert.equal(subject.effects[0].kind, 'configuration-saved')
+  assert.deepEqual(subject.effects.map(effect => effect.kind), ['configuration-saved', 'connected'])
   assert.equal(subject.effects[0].revision, await subject.revision())
 })
 
@@ -280,12 +303,13 @@ test('known connected and logged-out receipts survive immediate late cancellatio
   assert.equal(subject.manager.statuses()[0].state, 'disabled')
 })
 
-for (const protocol of [undefined, 'auto', '2026-07-28', 'legacy']) test(`agent add reviews and saves protocol ${protocol ?? 'auto by default'} without connecting`, async t => {
-  const subject = await fixture(t), request = call(await subject.revision())
+for (const protocol of [undefined, 'auto', '2026-07-28', 'legacy']) test(`agent add saves protocol ${protocol ?? 'auto by default'} before asking to connect`, async t => {
+  const subject = await fixture(t, { approve: request => request.call.name === 'mcp_setup' })
+  const request = call(await subject.revision())
   if (protocol === undefined) delete request.arguments.protocol
   else request.arguments.protocol = protocol
   const response = body(await subject.service.executeSetup(request, signal(), subject.context))
-  assert.equal(response.success, true); assert.equal(subject.approvals.length, 1)
+  assert.equal(response.configSaved, true); assert.equal(subject.approvals.length, 2)
   const saved = await subject.store.load()
   assert.equal(saved.servers[0].protocol, protocol ?? 'auto')
   assert.match(subject.approvals[0].description, new RegExp(`"protocol":"${protocol ?? 'auto'}"`))

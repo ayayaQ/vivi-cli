@@ -141,12 +141,13 @@ test('interactive denied MCP trust starts no server, auth flow or browser', asyn
   assert.equal(starts, 0); assert.equal(requests(), 0); assert.match(io.output, /not completed/)
 })
 
-test('approved MCP connection uses injected offline discovery and closes owned transport on exit', async t => {
+for (const action of ['add', 'connect']) test(`interactive MCP ${action} uses reviewed discovery and closes on exit`, async t => {
   const { directory, store } = await fixture(t), requests = blockNetwork(t), io = ioFixture(true, true)
-  await store.save([http()], (await store.load()).revision)
+  if (action === 'connect') await store.save([http()], (await store.load()).revision)
+  const args = action === 'add' ? ['https://mcp.example.test/mcp', '--protocol', 'legacy'] : []
   let starts = 0, closes = 0
   const methods = []
-  assert.equal(await main(['mcp', 'connect', 'docs', '--session-dir', directory], {}, noChat(io, {
+  assert.equal(await main(['mcp', action, 'docs', ...args, '--session-dir', directory], {}, noChat(io, {
     mcpManagerFactory(options) { return new McpManager({ ...options, transportFactory() {
       const transport = { async start() { starts++ }, async close() { closes++; transport.onclose?.() },
         async send(message) {
@@ -165,6 +166,7 @@ test('approved MCP connection uses injected offline discovery and closes owned t
   assert.equal(starts, 1); assert.ok(closes >= 1); assert.equal(requests(), 0)
   assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list'])
   assert.equal(io.approvals.length, 1); assert.match(io.output, /connected for this command.*closes on exit/)
+  assert.equal((await store.load()).servers[0].id, 'docs')
 })
 
 test('MCP login dispatches to guided human OAuth controls without a model provider', async t => {

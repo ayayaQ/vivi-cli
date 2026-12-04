@@ -17,8 +17,8 @@ const server = { id: 'example', label: 'Fixture', transport: 'http', endpoint, p
 const client = { id: 'fixture-public-client', issuer, redirectPort: 52147, redirectPath: '/callback', scopes: ['read'] }
 const tokens = { accessToken: 'fixture-private-cli-access', refreshToken: 'fixture-private-cli-refresh', expiresAt: Date.now() + 120_000,
   issuer, resource: endpoint, clientId: client.id, scopes: ['read'] }
-function ioFixture(approved = false) {
-  return { output: '', approvals: [], registered: [], closed: false, canAutoReview: true,
+function ioFixture(approved = false, interactive = true) {
+  return { output: '', approvals: [], registered: [], closed: false, canAutoReview: interactive,
     get isClosed() { return this.closed }, write(value) { this.output += value }, event() {}, result() {},
     addSecrets(values) { this.registered.push(...values) }, async readLine() { throw Error('Unexpected input') },
     async approve(request) { this.approvals.push(request); return approved },
@@ -57,12 +57,28 @@ test('saved CLI flags are narrow and retain legacy parser shapes when omitted', 
   assert.equal(Object.hasOwn(parseMcpCliArguments(['mcp', 'list'], {}), 'sessionOnly'), false)
 })
 
-test('CLI help/add/list never load keys or initialize saved-auth leases', async t => {
+test('CLI help, noninteractive add and list never load keys or initialize saved-auth leases', async t => {
   const subject = await fixture(t, false)
   for (const args of [['mcp', '--help'], ['mcp', 'add', server.id, endpoint, '--session-dir', subject.directory], subject.args('list')]) {
-    assert.equal(await runMcpCli(args, {}, subject.dependencies(ioFixture())), 0)
+    const io = ioFixture(false, false)
+    assert.equal(await runMcpCli(args, {}, subject.dependencies(io)), 0)
+    assert.deepEqual(io.approvals, [])
   }
   assert.deepEqual(subject.keyCalls, []); assert.equal(subject.requests.length, 0)
+  assert.deepEqual(await readdir(subject.directory), ['mcp-servers.json'])
+})
+
+test('denied interactive add keeps a disabled entry and sends no request', async t => {
+  const subject = await fixture(t, false)
+  const io = ioFixture()
+  const args = ['mcp', 'add', server.id, endpoint, '--session-dir', subject.directory]
+  assert.equal(await runMcpCli(args, {}, subject.dependencies(io)), 1)
+  assert.deepEqual(io.approvals.map(request => request.call.name), ['connect_mcp_server'])
+  assert.match(io.output, /saved but disconnected/)
+  assert.equal(subject.requests.length, 0)
+  assert.deepEqual(subject.keyCalls, [])
+  const config = await new McpConfigStore(subject.directory).load()
+  assert.equal(config.servers[0].endpoint, endpoint)
   assert.deepEqual(await readdir(subject.directory), ['mcp-servers.json'])
 })
 

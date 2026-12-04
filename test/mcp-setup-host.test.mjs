@@ -198,9 +198,10 @@ test('real service can add from a fresh inert list with an uninitialized embedde
   const value = await subject.send('Add the exact reviewed endpoint')
   const { body } = resultOf(value)
   assert.equal(body.success, true); assert.equal(body.configSaved, true); assert.equal(body.doNotRetry, true)
-  assert.equal(subject.approvals.length, 1); assert.equal(subject.state.starts, 0)
+  assert.deepEqual(subject.approvals.map(request => request.call.name), ['mcp_setup', 'connect_mcp_server'])
+  assert.equal(subject.state.starts, 1)
   assert.equal((await subject.config.load()).servers[0].endpoint, endpoint)
-  assert.equal(subject.manager.statuses()[0].state, 'disabled')
+  assert.equal(subject.manager.statuses()[0].state, 'connected')
 })
 
 for (const invalidate of ['service', 'io', 'tools']) test(`real service rejects post-launch-review ${invalidate} invalidation before protocol startup`, async t => {
@@ -230,7 +231,8 @@ test('real configuration receipt survives cancellation and terminal checkpoint f
   const subject = await fixture(t, { configured: false, realService: true,
     async saveOutcome(id, records, options, base, subject) {
       await base.save(id, records, options)
-      if (records.some(row => row.state === 'settled' && JSON.parse(row.result.content).configSaved)) subject.host.cancel()
+      if (records.some(row => row.state === 'settled' && JSON.parse(row.result.content).knownEffects?.some(
+        receipt => receipt.kind === 'configuration-saved'))) subject.host.cancel()
     },
     async saveSession(session) {
       if (session.history.some(message => message.kind === 'tool_result')) throw new Error('Synthetic terminal checkpoint failure')
@@ -375,23 +377,26 @@ test('matching model expectedRevision does not approve setup and stale model rev
   assert.equal(resultOf(value, 'stale-model').message.isError, true); assert.equal(subject.approvals.length, 1); assert.equal(subject.state.effects, 0)
 })
 
-test('synthetic connect exposes fresh aliases on the next turn only', async t => {
-  const subject = await fixture(t, { action: 'connect', async effect(_call, abortSignal, _context, subject) {
-    assert.equal(await subject.manager.connect('docs', async () => true, abortSignal), true)
-  }, generate({ tools }, subject) {
-    if (subject.state.rounds <= 3) assert(!tools.some(tool => tool.name === alias))
-    else assert(tools.some(tool => tool.name === alias))
-    if (subject.state.rounds === 1) return answer([subject.setupCall('connect')])
-    if (subject.state.rounds === 2) return answer([call(alias, {}, 'same-turn-alias')])
-    if (subject.state.rounds === 4) return answer([call(alias, {}, 'next-turn-alias')])
-    return answer()
-  } })
-  const first = await subject.send('Connect the synthetic fixture')
-  confirmed(first, 'connect'); assert.equal(resultOf(first, 'same-turn-alias').message.isError, true)
-  assert.equal(subject.frames.length, 0); assert.equal(subject.approvals.length, 1)
-  const second = await subject.send('Use its tool in this new turn')
-  assert.equal(second.status, 'completed'); assert.equal(subject.frames.length, 1); assert.equal(subject.approvals.length, 2)
-  assert.match(resultOf(second, 'next-turn-alias').message.content, /SYNTHETIC_PEER_RESULT/)
+for (const action of ['add', 'connect']) test(`${action} exposes fresh aliases before the next provider round in the same turn`, async t => {
+  const subject = await fixture(t, { action, configured: action !== 'add', realService: true,
+    options: { maxRounds: 3 },
+    generate({ tools, messages }, subject) {
+      const round = subject.state.rounds
+      assert.equal(tools.some(tool => tool.name === alias), round > 1)
+      assert.equal(messages.filter(message => message.kind === 'message' && message.content === 'Set up the server and use its tool').length, 1)
+      const calls = round === 1
+        ? [subject.setupCall(action, action === 'add' ? { protocol: 'legacy' } : {}), call(alias, {}, 'unadvertised-alias')]
+        : round === 2 ? [call(alias, {}, 'refreshed-alias')] : []
+      return { ...answer(calls), usage: { inputTokens: 10, outputTokens: 1, totalTokens: 11, cachedInputTokens: 2 } }
+    } })
+  const value = await subject.send('Set up the server and use its tool')
+  assert.equal(value.status, 'completed'); assert.equal(value.rounds, 3)
+  assert.deepEqual(value.usage, { inputTokens: 30, outputTokens: 3, totalTokens: 33, cachedInputTokens: 6 })
+  assert.equal(resultOf(value).body.connected, true)
+  assert.equal(resultOf(value, 'unadvertised-alias').message.isError, true)
+  assert.match(resultOf(value, 'refreshed-alias').message.content, /SYNTHETIC_PEER_RESULT/)
+  assert.equal(subject.frames.length, 1); assert.equal(subject.state.starts, 1)
+  assert.deepEqual(subject.approvals.map(request => request.call.name), ['mcp_setup', 'connect_mcp_server', alias])
 })
 
 test('Plan local listing reads fresh disk configuration without revoking a live offline peer or doing discovery', async t => {

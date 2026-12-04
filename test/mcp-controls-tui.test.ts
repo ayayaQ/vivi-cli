@@ -106,16 +106,20 @@ test('MCP completion returns only the human-authored slash command', async () =>
   expect(await reading).toBe('/mcp'); expect(f.starts()).toBe(0)
 })
 
-test('native MCP picker and text input work while manager cancellation is registered', async () => {
+test('native MCP add opens startup approval and connects without returning to the menu first', async () => {
   const f = await fixture(), running = manageMcp(f.manager, f.io, f.store.directory)
   await f.choice('add', true)
   await f.text('docs'); await f.text('Offline peer'); await f.text(process.execPath)
   await f.text(f.store.directory); await f.text(String(scriptArgs.length))
   for (const arg of scriptArgs) await f.text(arg)
-  await f.choice('legacy'); await f.choice([]); await f.choice(true); await f.choice('back')
+  await f.choice('legacy'); await f.choice([]); await f.choice(true)
+  expect((await f.next()).kind).toBe('approval')
+  expect(f.starts()).toBe(0)
+  await tick(); await f.frame(); f.input.pressArrow('right'); await f.frame(); f.input.pressEnter()
+  await f.choice('back')
   await running
   expect((await f.store.load()).servers.map(server => server.id)).toEqual(['docs'])
-  expect(f.manager.statuses()[0]?.state).toBe('disabled'); expect(f.starts()).toBe(0)
+  expect(f.manager.statuses()[0]?.state).toBe('connected'); expect(f.starts()).toBe(1)
   expect((f.setup.renderer.root.findDescendantById('vivi-status') as TextRenderable).plainText).toBe('Ready')
 }, 10000)
 

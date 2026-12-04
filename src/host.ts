@@ -17,6 +17,7 @@ import type {
   AgentResult,
   HistoryMessage,
   ModelProvider,
+  RunAgentOptions,
   ToolCall,
   ToolResult,
   Usage,
@@ -2508,6 +2509,9 @@ export class CliHost {
             // the exact fresh disk snapshot. A manager may now reload that same
             // approved identity, including a previously uninitialized embedder.
             proposalRevisionAdmitted = true
+          } else {
+            await this.persistMcpOutcomes()
+            assertCurrent()
           }
         },
         effect,
@@ -4293,23 +4297,17 @@ export class CliHost {
       await this.recoverPublicUrlOutcomes()
       await this.initializeRecords()
       const mcpManager = taskMode !== 'plan' && enableTools ? this.options.mcp : undefined
-      let mcp: ToolExtension | undefined
-      if (mcpManager) {
+      const captureMcpCatalogs = async (
+        signal: AbortSignal,
+      ): Promise<readonly McpCatalogSnapshot[]> => {
+        if (!mcpManager) return []
         try {
           mcpManager.addSecrets(this.options.secrets ?? [])
-          mcpContents = await mcpManager.captureCatalogs(controller.signal)
-          controller.signal.throwIfAborted()
-          if (mcpContents.length)
-            mcp = createMcpExtension(
-              mcpManager,
-              mcpContents,
-              (operation, signal) =>
-                this.executeMcp(operation, signal, mcpManager, controller.signal),
-              this.options.secrets ?? [],
-            )
+          const catalogs = await mcpManager.captureCatalogs(signal)
+          signal.throwIfAborted()
+          return catalogs
         } catch (error) {
-          if (controller.signal.aborted) throw error
-          mcpContents = []
+          if (signal.aborted) throw error
           try {
             this.options.onMcpNotice?.(
               'MCP catalogs are unavailable for this turn; ordinary chat remains available. Inspect /mcp for details',
@@ -4317,8 +4315,21 @@ export class CliHost {
           } catch {
             /* Display failures do not enable a catalog. */
           }
+          return []
         }
       }
+      const buildMcp = (): ToolExtension | undefined =>
+        mcpManager && mcpContents.length
+          ? createMcpExtension(
+              mcpManager,
+              mcpContents,
+              (operation, signal) =>
+                this.executeMcp(operation, signal, mcpManager, controller.signal),
+              this.options.secrets ?? [],
+            )
+          : undefined
+      mcpContents = await captureMcpCatalogs(controller.signal)
+      let mcp = buildMcp()
       const catalog = this.enabledSkills ? await this.listSkills(controller.signal) : undefined
       const diagnostics = catalog ? this.skillsDiagnostics : []
       const diagnosticKey = JSON.stringify(diagnostics)
@@ -4403,6 +4414,7 @@ export class CliHost {
       const setupManager = setupService?.manager,
         setupIo = setup?.io,
         setupRemoteManager = this.options.mcp
+      let mcpCatalogDirty = false
       const setupCurrent = (): boolean =>
         !this.shutdownStarted &&
         this.controller === controller &&
@@ -4434,8 +4446,19 @@ export class CliHost {
                   }),
                 }
               },
-              executeSetup: (call, signal) =>
-                this.executeMcpSetup(call, signal, setup, controller.signal, setupCurrent),
+              executeSetup: async (call, signal) => {
+                try {
+                  return await this.executeMcpSetup(
+                    call,
+                    signal,
+                    setup,
+                    controller.signal,
+                    setupCurrent,
+                  )
+                } finally {
+                  mcpCatalogDirty = !!mcpManager
+                }
+              },
             })
           : undefined
       if (
@@ -4643,21 +4666,23 @@ export class CliHost {
       owner.defer(async () => {
         await Promise.allSettled(codeRuns)
       })
-      const toolset = createBuiltinToolset(
-        enableNotes,
-        this.options.extensions,
-        memory,
-        workspaceTools,
-        skills,
-        commands,
-        mcp,
-        publicUrl,
-        taskMode,
-        questions,
-        mcpSetup,
-      )
+      const buildToolset = (): ReturnType<typeof createBuiltinToolset> =>
+        createBuiltinToolset(
+          enableNotes,
+          this.options.extensions,
+          memory,
+          workspaceTools,
+          skills,
+          commands,
+          mcp,
+          publicUrl,
+          taskMode,
+          questions,
+          mcpSetup,
+        )
+      let toolset = buildToolset()
       if (questions) prefix.push({ kind: 'message', role: 'system', content: QUESTION_GUIDANCE })
-      const allowedTools = new Set(enableTools ? toolset.tools.map(tool => tool.name) : [])
+      let allowedTools = new Set(enableTools ? toolset.tools.map(tool => tool.name) : [])
       if (publicUrl)
         prefix.push({
           kind: 'message',
@@ -4665,19 +4690,19 @@ export class CliHost {
           content:
             this.selectedWeb.provider === 'deepseek' ? DEEPSEEK_WEB_GUIDANCE : PUBLIC_URL_GUIDANCE,
         })
-      owner.defer(() => toolset.dispose())
-      const ownedMcpNames = new Set(
-        mcp?.tools
-          .map(tool => tool.definition.name)
-          .filter(name => name !== 'list_mcp_resources') ?? [],
-      )
-      const outcomeMcpNames = new Set([
-        ...ownedMcpNames,
-        ...(taskMode !== 'plan' &&
-        mcpSetup?.tools.some(tool => tool.definition.name === 'mcp_setup')
-          ? ['mcp_setup']
-          : []),
-      ])
+      owner.defer(toolset.dispose)
+      const mcpNames = () =>
+        new Set(
+          mcp?.tools
+            .map(tool => tool.definition.name)
+            .filter(name => name !== 'list_mcp_resources') ?? [],
+        )
+      let ownedMcpNames = mcpNames()
+      const trackMcpSetup =
+        taskMode !== 'plan' && mcpSetup?.tools.some(tool => tool.definition.name === 'mcp_setup')
+      const mcpOutcomeNames = () =>
+        new Set([...ownedMcpNames, ...(trackMcpSetup ? ['mcp_setup'] : [])])
+      let outcomeMcpNames = mcpOutcomeNames()
       if (catalog) {
         if (!canSaveSkills) {
           try {
@@ -4715,7 +4740,8 @@ export class CliHost {
         )
       }
       if (workspace) prefix.push({ kind: 'message', role: 'system', content: WORKSPACE_GUIDANCE })
-      if (mcp) prefix.push({ kind: 'message', role: 'system', content: MCP_GUIDANCE })
+      if (mcp && operation !== 'send')
+        prefix.push({ kind: 'message', role: 'system', content: MCP_GUIDANCE })
       if (mcpSetup) prefix.push({ kind: 'message', role: 'system', content: MCP_SETUP_GUIDANCE })
       if (commands) prefix.push({ kind: 'message', role: 'system', content: COMMAND_GUIDANCE })
       if (taskMode === 'plan')
@@ -5389,13 +5415,12 @@ export class CliHost {
         if (outcome) this.observeToolReceipt(call, safeResult, outcome, sourceKind)
         return safeResult
       }
-      const result = await runAgent({
-        provider: guardedProvider,
-        messages: this.current.history,
-        context,
-        getContextPrefix: getInstructionPrefix,
-        tools: enableTools ? toolset.tools : [],
-        signal: controller.signal,
+      let completedRounds = 0
+      const segmentUsage: Usage[] = []
+      const agentCallbacks: Pick<
+        RunAgentOptions,
+        'getSteeringMessages' | 'executeTool' | 'onAccepted' | 'onEvent'
+      > = {
         getSteeringMessages: ({ signal }) => {
           signal.throwIfAborted()
           if (owner.state !== 'open' || this.activeTurn?.scope !== owner) return []
@@ -5411,7 +5436,6 @@ export class CliHost {
           if (queued.length) onSteeringQueueChanged?.()
           return queued
         },
-        ...(this.options.maxRounds === undefined ? {} : { maxRounds: this.options.maxRounds }),
         executeTool: executeGuarded,
         onAccepted: (update: AgentAcceptedUpdate) => {
           if (owner.state !== 'open' || this.activeTurn?.scope !== owner) return
@@ -5432,6 +5456,10 @@ export class CliHost {
           const recordWork = this.records.accept(this.toolsetRevision, {
             ...update,
             message,
+            round: completedRounds + update.round,
+            ...(update.type === 'assistant_accepted' && completedRounds
+              ? { aggregateUsage: aggregateUsage([...segmentUsage, update.aggregateUsage]) }
+              : {}),
           } as AgentAcceptedUpdate)
           if (update.type === 'user_message_accepted') {
             if (message.kind !== 'message' || message.role !== 'user')
@@ -5607,7 +5635,66 @@ export class CliHost {
           )
           return work
         },
-      })
+      }
+      const maxRounds = this.options.maxRounds ?? 25
+      let history = this.current.history
+      let checkpoint = context.checkpoint
+      let result: AgentResult
+      while (true) {
+        const segment = new AbortController()
+        let nextCatalogs: readonly McpCatalogSnapshot[] | undefined
+        result = await runAgent({
+          ...agentCallbacks,
+          provider: guardedProvider,
+          messages: history,
+          context: {
+            ...context,
+            ...(checkpoint ? { checkpoint } : {}),
+            prefixMessages: mcp
+              ? [...prefix, { kind: 'message', role: 'system', content: MCP_GUIDANCE }]
+              : prefix,
+          },
+          getContextPrefix: async ({ signal }) => {
+            if (mcpCatalogDirty) {
+              mcpCatalogDirty = false
+              const catalogs = await captureMcpCatalogs(signal)
+              if (mcpDigest(catalogs) !== mcpDigest(mcpContents)) {
+                // Core captures its tool registry per run. Stop before dispatch, after the
+                // full previous batch has settled, then continue with the same transcript.
+                nextCatalogs = catalogs
+                segment.abort()
+                signal.throwIfAborted()
+              }
+            }
+            return getInstructionPrefix({ signal })
+          },
+          tools: enableTools ? toolset.tools : [],
+          signal: AbortSignal.any([controller.signal, segment.signal]),
+          maxRounds: maxRounds - completedRounds,
+        })
+        completedRounds += result.rounds
+        if (result.rounds) segmentUsage.push(result.usage)
+        checkpoint = result.checkpoint ?? checkpoint
+        if (result.contextUsage) this.measuredContext = { ...result.contextUsage }
+        if (!nextCatalogs || controller.signal.aborted) break
+        history = result.history
+        mcpContents = nextCatalogs
+        mcp = buildMcp()
+        toolset = buildToolset()
+        owner.defer(toolset.dispose)
+        allowedTools = new Set(toolset.tools.map(tool => tool.name))
+        ownedMcpNames = mcpNames()
+        outcomeMcpNames = mcpOutcomeNames()
+      }
+      result = {
+        ...result,
+        rounds: completedRounds,
+        usage: aggregateUsage(segmentUsage),
+        ...(checkpoint ? { checkpoint } : {}),
+        ...(result.error?.code === 'max_rounds'
+          ? { error: { ...result.error, message: `Agent exceeded the ${maxRounds}-round limit` } }
+          : {}),
+      }
       await Promise.allSettled(codeRuns)
       coreFailure = result.error
       acknowledgedEventError = result.error?.code === 'event_error' && eventFailures.length > 0

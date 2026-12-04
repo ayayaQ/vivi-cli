@@ -1,18 +1,18 @@
 # MCP browser setup
 
 URL/name-first HTTP setup supports reviewed browser authentication and optional
-OS-protected saved sign-in with pre-connect refresh. Agent setup follows in a
-separate slice. No live registration, grant, paid call, or physical-terminal
-acceptance is claimed by fixture tests.
+OS-protected saved sign-in with pre-connect refresh. Adding a server through
+the agent uses the same browser sign-in and connection flow.
 
 ## User flow
 
-- `/mcp`: Add MCP server (URL), then choose Connect. A challenge leads directly
-  to guided sign-in. Known sign-in needs show Sign in; a failed connection shows
+- In `/mcp`, Add MCP server (URL) starts the connection flow. A challenge leads
+  directly to guided sign-in. Known sign-in needs show Sign in. A failed connection shows
   Reconnect. Connected servers offer Disconnect and metadata browsing
 - `vivi mcp add NAME URL`, `list`, `login NAME`, `connect NAME`, `logout NAME`,
-  and `remove NAME` work without a model/provider key. Add saves disabled;
-  standalone connections close when the command exits. Piped approval is denied
+  and `remove NAME` work without a model/provider key. Interactive add starts
+  connection setup. Standalone connections close when the command exits, and
+  noninteractive add saves a disabled entry
 - Advanced contains protocol, existing public client/issuer/callback/scopes,
   optional hosted JSON client metadata, and manual DCR overrides
 - Disconnect retains saved sign-in. Sign out forgets local tokens. Sign in again

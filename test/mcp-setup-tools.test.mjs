@@ -33,7 +33,7 @@ test('setup is a fixed separate two-tool pack available without connected catalo
   assert.deepEqual(subject.calls, ['list'])
   assert.match(MCP_SETUP_GUIDANCE, /fresh human review, including in Auto/)
   assert.match(MCP_SETUP_GUIDANCE, /freshness check, never approval/)
-  assert.match(MCP_SETUP_GUIDANCE, /next turn/)
+  assert.match(MCP_SETUP_GUIDANCE, /Ready tools are available after setup in the same conversation turn/)
 })
 
 for (const action of ['add', 'connect', 'login', 'logout', 'remove']) test(`valid ${action} delegates once with exact immutable arguments`, async () => {

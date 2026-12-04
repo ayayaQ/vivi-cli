@@ -6,7 +6,7 @@ import { mcpContainsSecret } from './mcp-content.js'
 
 export const MCP_SETUP_TOOL_NAMES = ['mcp_list', 'mcp_setup'] as const
 export const MCP_SETUP_GUIDANCE =
-  'mcp_list reads only local, credential-free MCP configuration and connection status. mcp_setup proposes a bounded HTTP endpoint setup action through the same trusted host controls as /mcp. Every configuration change, connection and sign-in action requires fresh human review, including in Auto and Skip permissions. An expectedRevision is only a freshness check, never approval. Add saves a disabled entry and does not connect. Login opens the host-guided browser flow; the user grants account access in the browser. Trusted controls review the exact connection or bundled registration/sign-in/connection plan. Never request or supply passwords, tokens, headers, environment values, OAuth client secrets, arbitrary settings or installation commands. Newly connected MCP tools become available in the next turn. Do not retry uncertain setup outcomes; inspect /mcp first.'
+  'mcp_list reads only local, credential-free MCP configuration and connection status. mcp_setup proposes a bounded HTTP endpoint setup action through the same trusted host controls as /mcp. When the user asks to add an MCP server, use add with its official HTTPS endpoint. OpenAI Docs MCP uses https://developers.openai.com/mcp and OpenRouter MCP uses https://mcp.openrouter.ai/mcp. Every configuration change, connection and sign-in action requires fresh human review, including in Auto and Skip permissions. An expectedRevision is only a freshness check, never approval. Add saves the server and proceeds to connection setup, including guided browser sign-in when required. The user grants account access in the browser. Never request or supply passwords, tokens, headers, environment values, OAuth client secrets, arbitrary settings or installation commands. Ready tools are available after setup in the same conversation turn. Do not retry uncertain setup outcomes; inspect /mcp first.'
 
 /** Trusted application callbacks only. This pack exposes no store, credentials or IO object.
  * listLocal must be an inert local projection: no reload-driven revocation, refresh or network.
@@ -246,7 +246,7 @@ export function createMcpSetupExtension(host: McpSetupToolHost): ToolExtension {
         definition: {
           name: 'mcp_setup',
           description:
-            'Propose adding a disabled HTTPS MCP endpoint, connecting, guided login, local logout or removing its saved entry. Each action uses fresh human host review, including in Auto and Skip permissions. Read mcp_list for expectedRevision. No commands, credentials or arbitrary settings. Newly connected tools are next-turn only.',
+            'Propose adding and connecting an HTTPS MCP server, connecting a saved server, guided browser login, local logout or removal. Add and connect guide browser sign-in when required. Setup uses fresh human host review, including in Auto and Skip permissions. Read mcp_list for expectedRevision. Ready tools are available in the same turn. No commands, credentials or arbitrary settings.',
           parameters: {
             type: 'object',
             properties: {

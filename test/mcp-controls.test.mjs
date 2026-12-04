@@ -24,14 +24,14 @@ function ioFixture(selections = [], texts = []) {
     async askText(){return texts.shift()}, async readLine(){return undefined},
     async approve(request){this.approvals.push(request);return false}, onCancel(callback){this.cancel=callback;return()=>{delete this.cancel}},close(){this.closed=true},event(){},result(){}}
 }
-test('plain configuration controls save only a disabled entry and do not start a server', async t=>{
+test('adding a local server immediately requests startup approval and denial leaves it disabled', async t=>{
   const subject=await fixture(t)
   const io=ioFixture([2,0,0,1,0],['docs','My docs',process.execPath,subject.directory,String(scriptArgs.length),...scriptArgs])
   await manageMcp(subject.manager,io)
-  assert.equal(subject.starts(),0);assert.equal(io.approvals.length,0)
+  assert.equal(subject.starts(),0);assert.equal(io.approvals[0].call.name,'connect_mcp_server')
   const saved=await subject.store.load();assert.equal(saved.servers.length,1);assert.equal(saved.servers[0].id,'docs')
   assert.equal(subject.manager.statuses()[0].state,'disabled')
-  assert(io.choices.every(choice=>choice.initial===0));assert.match(io.output,/saved disabled/)
+  assert(io.choices.every(choice=>choice.initial===0));assert.match(io.output,/saved but disconnected/)
 })
 for (const stop of [0,1,2,3,4]) test(`cancelled server configuration at field ${stop} leaves no saved entry`,async t=>{
   const subject=await fixture(t), values=['docs','My docs',process.execPath,subject.directory,'0'].slice(0,stop)
@@ -144,13 +144,14 @@ test('Back from unavailable-config cleanup preserves the retained owned handle f
   assert(!io.output.includes('disabled for this launch'))
 })
 
-test('HTTP endpoint controls save a disabled credential-free endpoint without sending', async t => {
+test('adding an HTTP server immediately requests endpoint approval and denial sends nothing', async t => {
   const subject = await fixture(t), io = ioFixture([1, 1, 0], ['https://mcp.example.test/endpoint', 'remote'])
   await manageMcp(subject.manager, io)
   const saved = await subject.store.load()
   assert.equal(saved.servers.length, 1); assert.equal(saved.servers[0].transport, 'http'); assert.equal(saved.servers[0].protocol, 'auto')
-  assert.equal(saved.servers[0].allowLoopbackHttp, false); assert.equal(subject.starts(), 0); assert.equal(io.approvals.length, 0)
-  assert.match(io.output, /remote saved disabled/)
+  assert.equal(saved.servers[0].allowLoopbackHttp, false); assert.equal(subject.starts(), 0)
+  assert.deepEqual(io.approvals.map(request => request.call.name), ['connect_mcp_server'])
+  assert.match(io.output, /remote is saved but disconnected/)
   assert(!io.choices.some(choice => choice.title === 'Protocol compatibility'))
 })
 test('HTTP controls require explicit literal-loopback allowance before saving HTTP', async t => {

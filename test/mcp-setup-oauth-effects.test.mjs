@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { PassThrough } from 'node:stream'
 import { McpConfigStore } from '../dist/mcp/mcp-config.js'
+import { mcpAlias } from '../dist/mcp/mcp-catalog.js'
 import { McpManager } from '../dist/mcp/mcp-manager.js'
 import { McpOAuthControls } from '../dist/mcp/oauth/mcp-oauth-controls.js'
 import { McpOAuthStore } from '../dist/mcp/oauth/mcp-oauth-store.js'
@@ -52,7 +53,7 @@ async function fixture(t, options = {}) {
   const publicClient = { id: 'owned-effects-public-client', issuer, redirectPort: await port(), redirectPath: '/owned/callback', scopes: ['read'] }
   const tokens = { accessToken: 'fixture-private-access', refreshToken: 'fixture-private-refresh', expiresAt: options.expiresAt ?? 121000,
     issuer, resource: endpoint, clientId: publicClient.id, scopes: ['read'] }
-  await configurations.save([server], (await configurations.load()).revision)
+  if (!options.fresh) await configurations.save([server], (await configurations.load()).revision)
   if (options.seed !== 'none') {
     const saved = await savedStore.saveClient(server.id, endpoint, publicClient)
     if (options.seed !== 'client') await savedStore.saveTokens(server.id, endpoint, saved.revision, tokens)
@@ -99,7 +100,9 @@ async function fixture(t, options = {}) {
     async settle(result) { settlements.push(structuredClone(result)); clean(result); if (options.settle) await options.settle(result) } }
   const subject = { directory, configurations, manager, oauth, savedStore, service, publicClient, tokens, secrets, oauthRequests, mcpRequests, browsers,
     receipts, settlements, approvals, state, context, keyStore, tick(value) { now += value }, lock() { available = false },
-    call(action = 'login', id = 'owned-effects-call') { return { id, name: 'mcp_setup', arguments: { action, id: server.id, expectedRevision: manager.configurationRevision() } } },
+    call(action = 'login', id = 'owned-effects-call') { return { id, name: 'mcp_setup', arguments: {
+      action, id: server.id, expectedRevision: manager.configurationRevision(),
+      ...(action === 'add' ? { endpoint, protocol: server.protocol } : {}) } } },
     async run(action = 'login', abort = signal()) { return service.executeSetup(this.call(action), abort, context) } }
   t.after(async () => { await oauth.close(); await manager.close(); await savedStore.settle(); await rm(directory, { recursive: true, force: true }) })
   return subject
@@ -301,7 +304,7 @@ for (const action of ['login', 'connect']) test(`${action} preserves all known r
 })
 
 async function hostFixture(t, input = {}) {
-  const subject = await fixture(t, { seed: 'client' }), sessionDirectory = join(subject.directory, 'sessions')
+  const subject = await fixture(t, { seed: 'client', ...input.peer }), sessionDirectory = join(subject.directory, 'sessions')
   const store = new FileSessionStore(sessionDirectory, subject.secrets), outcomes = new FileMcpOutcomeStore(sessionDirectory, subject.secrets)
   let failCheckpoint = input.failCheckpoint, round = 0
   const originalSave = store.save.bind(store)
@@ -317,15 +320,50 @@ async function hostFixture(t, input = {}) {
     } }
   const streamIn = new PassThrough(), streamOut = new PassThrough(), io = new TerminalIO({ input: streamIn, output: streamOut, tui: false, stream: false, secrets: subject.secrets })
   Object.defineProperty(io, 'canAutoReview', { get() { return !this.isClosed } })
-  const call = subject.call('login', 'owned-host-effects-call')
+  const call = subject.call(input.action ?? 'login', 'owned-host-effects-call'), hostApprovals = []
   const host = new CliHost({ session: newSession({ provider: 'openai', model: 'owned-effects-model' }), store, mcp: subject.manager,
     mcpSetup: { service: subject.service, io }, mcpOutcomes: outcomeStore, secrets: subject.secrets, enablePublicUrl: false,
-    approve: async () => true, provider: { async generate() { round++; return round === 1
+    approve: async request => { hostApprovals.push(request.call.name); return true },
+    provider: { async generate(value) { round++; if (input.generate) return input.generate(value, round, call)
+      return round === 1
       ? { content: 'Run the owned fake OAuth setup', toolCalls: [call] } : { content: 'Owned fixture finished', toolCalls: [] } } } })
   t.after(async () => { failCheckpoint = false; io.close(); streamIn.destroy(); streamOut.destroy(); await host.shutdown() })
-  return { ...subject, host, io, call, outcomes, async run() { return sendChatTurn(host, io, 'Sign in using the owned fake OAuth peer') },
+  return { ...subject, host, io, call, outcomes, hostApprovals, async run() { return sendChatTurn(host, io, 'Set up and use the owned fake OAuth peer') },
     allowCheckpoint() { failCheckpoint = false } }
 }
+
+test('agent add opens browser sign-in on a challenge and calls the tool in the same turn', async t => {
+  const remoteName = 'read_fixture', alias = mcpAlias(server.id, 'tools', remoteName)
+  const subject = await hostFixture(t, { action: 'add', peer: { fresh: true, seed: 'none',
+    httpFetch(message, init) {
+      if (!new Headers(init.headers).has('authorization')) {
+        assert.equal(message.method, 'server/discover')
+        return new Response(null, { status: 401 })
+      }
+      if (message.method === 'tools/list') return response(message, {
+        tools: [{ name: remoteName, inputSchema: { type: 'object', properties: {}, additionalProperties: false } }],
+      })
+      if (message.method === 'tools/call') {
+        assert.equal(message.params.name, remoteName)
+        return response(message, { content: [{ type: 'text', text: 'Authenticated fixture result' }] })
+      }
+    } },
+    generate({ tools }, round, call) {
+      assert.equal(tools.some(tool => tool.name === alias), round > 1)
+      return { content: '', toolCalls: round === 1 ? [call]
+        : round === 2 ? [{ id: 'authenticated-call', name: alias, arguments: {} }] : [] }
+    } })
+  const result = await subject.run()
+  assert.equal(result.status, 'completed'); assert.equal(result.rounds, 3)
+  assert.deepEqual(subject.hostApprovals, ['mcp_setup', 'connect_mcp_server', 'sign_in_mcp_server', alias])
+  assert.equal(subject.browsers.length, 1)
+  assert.deepEqual(subject.mcpRequests, ['server/discover', 'server/discover', 'tools/list', 'tools/call'])
+  const setup = body(result.history.find(message => message.kind === 'tool_result' && message.name === 'mcp_setup'))
+  assert.equal(setup.connected, true)
+  assert(kinds(setup.knownEffects).includes('configuration-saved')); assert(kinds(setup.knownEffects).includes('authorization-granted'))
+  assert.match(result.history.find(message => message.callId === 'authenticated-call').content, /Authenticated fixture result/)
+  clean(result.history)
+})
 
 for (const failSettlement of [false, true]) test(`real OAuth boundary evidence survives failed terminal checkpoint with ${failSettlement ? 'failed' : 'successful'} outcome settlement`, async t => {
   const subject = await hostFixture(t, { failCheckpoint: true, failSettlement })
