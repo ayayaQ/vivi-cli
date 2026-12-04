@@ -214,6 +214,30 @@ Escape or Ctrl-C cancels a running turn and retains queued input. Ctrl-C while i
 Provider/model/effort changes start a fresh conversation; existing transcripts remain available with /resume.
 Keys are masked and saved only in an available OS credential store, or used for this launch after your choice.
 `
+const HELP_SECTIONS = [
+  {
+    title: 'Keyboard shortcuts',
+    body: [
+      'Enter    Send a message',
+      'Ctrl+J   Add a new line',
+      'Up/Down  Browse prompt history at the first or last line',
+      'Tab      Complete a slash command',
+      'Ctrl+P   Browse all actions',
+    ].join('\n'),
+  },
+  {
+    title: 'Slash commands',
+    body: [
+      '/new     Start a new conversation',
+      '/resume  Reopen a saved conversation',
+      '/models  Choose a model',
+    ].join('\n'),
+  },
+  {
+    title: 'Shell commands',
+    body: 'Prefix with ! to run a command outside the sandbox.\nSending approves it. Output is saved and sent to your provider.',
+  },
+]
 
 /** Navigation and host policy; the shared core owns conversation/tool execution. */
 interface ApplicationSecretRegistration {
@@ -2422,10 +2446,7 @@ async function runManagedApplication(
         }
         if (command === '/help') {
           if ((reopenControls || directControls) && io.showControlDetails)
-            await io.showControlDetails({
-              title: 'Help',
-              sections: [{ title: 'Commands and shortcuts', body: COMMAND_HELP }],
-            })
+            await io.showControlDetails({ title: 'Help', sections: HELP_SECTIONS })
           else io.write(COMMAND_HELP)
           continue
         }
