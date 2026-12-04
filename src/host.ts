@@ -768,7 +768,6 @@ export class CliHost {
   private readonly steering = new SteeringQueue()
   private controller: AbortController | undefined
   private persistence: Promise<void> = Promise.resolve()
-  private enabledNotes: boolean
   private enabledMemory: boolean
   private reviews: AutoReviewController
   private selectedWeb: CliWebConfiguration
@@ -892,7 +891,6 @@ export class CliHost {
       (options.store instanceof FileSessionStore
         ? new FileMcpOutcomeStore(options.store.directory, options.secrets ?? [])
         : undefined)
-    this.enabledNotes = options.enableNotes ?? false
     this.enabledMemory = options.enableMemory ?? false
     this.enabledSkills = options.enableSkills ?? false
     if (this.enabledSkills && !options.skills)
@@ -1290,7 +1288,7 @@ export class CliHost {
           workspace: this.options.workspace?.directory ?? null,
           taskMode: this.taskMode,
           tools: this.options.enableTools !== false,
-          notes: this.enabledNotes,
+          notes: this.options.enableNotes ?? false,
           memory: this.enabledMemory,
           skills: this.enabledSkills,
           webRevision: this.webRevision,
@@ -1783,7 +1781,7 @@ export class CliHost {
             ? this.enabledMemory
             : feature === 'skills'
               ? this.enabledSkills
-              : this.enabledNotes)
+              : (this.options.enableNotes ?? false))
         const before = saved ? await access.defaults!.read(setting) : readCurrent(setting)
         signal.throwIfAborted()
         if (!isCurrent()) throw new Error('Feature settings are unavailable for this turn')
@@ -4129,7 +4127,9 @@ export class CliHost {
           scope: 'outside-workspace',
           affectedData,
           review:
-            this.enabledNotes && this.options.enableTools !== false ? 'model-review' : 'manual',
+            (this.options.enableNotes ?? false) && this.options.enableTools !== false
+              ? 'model-review'
+              : 'manual',
         },
       ],
     })
@@ -4138,7 +4138,7 @@ export class CliHost {
       sessionStoreRevision: this.sessionStoreRevision,
       sessionStoreCurrent: this.options.store === store,
       noteRevision: this.current.noteRevision,
-      notesEnabled: this.enabledNotes,
+      notesEnabled: this.options.enableNotes ?? false,
       toolsEnabled: this.options.enableTools !== false,
       toolsetRevision: this.toolsetRevision,
       beforeDigest: reviewDigest(capturedBefore),
@@ -4163,7 +4163,7 @@ export class CliHost {
           currentResourceRevisions: revisions,
           isActive: () =>
             this.controller?.signal === ownerSignal &&
-            this.enabledNotes &&
+            (this.options.enableNotes ?? false) &&
             this.options.enableTools !== false,
         },
         signal,
@@ -4324,7 +4324,7 @@ export class CliHost {
       if (userShell) this.steering.claimShell(queuedId, content)
       else this.steering.claimInitial(queuedId, content, this.current.history.length)
     }
-    const enableNotes = this.enabledNotes
+    const enableNotes = this.options.enableNotes ?? false
     const pendingFeatures = new Map<CurrentFeature, boolean>()
     const enableTools = this.options.enableTools !== false
     const taskMode = this.taskMode
@@ -6074,7 +6074,7 @@ export class CliHost {
         try {
           for (const [setting, enabled] of pendingFeatures) {
             if (setting === 'session_notes') {
-              this.enabledNotes = enabled
+              this.options.enableNotes = enabled
               this.invalidateContext()
             } else if (setting === 'memory') this.setMemoryEnabled(enabled)
             else this.setSkillsEnabled(enabled)
