@@ -1727,6 +1727,42 @@ async function runManagedApplication(
         memory,
         enableSkills: activeSkills,
         skills,
+        ...(options.prompt === undefined
+          ? {
+              featureSettings: {
+                isAvailable: () => accountAvailable() && io.canAutoReview === true && !io.isClosed,
+                accountRevision: () => accountGeneration,
+                onLaunchChange: (setting, enabled) => {
+                  if (setting === 'memory') activeMemory = enabled
+                  else activeSkills = enabled
+                },
+                defaults: {
+                  read: async setting =>
+                    ((await preferences.load()) ?? DEFAULT_PREFERENCES)[
+                      setting === 'memory_default' ? 'enableMemory' : 'enableNotes'
+                    ],
+                  save: async (setting, before, enabled, assertCurrent) => {
+                    const field = setting === 'memory_default' ? 'enableMemory' : 'enableNotes'
+                    const stored = (await preferences.load()) ?? DEFAULT_PREFERENCES
+                    if (stored[field] !== before)
+                      throw new Error('Saved default changed during review; request a fresh review')
+                    const revision = reviewDigest(stored)
+                    // Use the stored preferences as the base so launch flags and model overrides stay local.
+                    await preferences.save({ ...stored, [field]: enabled }, async () => {
+                      if (
+                        reviewDigest((await preferences.load()) ?? DEFAULT_PREFERENCES) !== revision
+                      )
+                        throw new Error(
+                          'Saved preferences changed during review; request a fresh review',
+                        )
+                      assertCurrent()
+                    })
+                    settings = { ...settings, [field]: enabled }
+                  },
+                },
+              },
+            }
+          : {}),
         permissionApproval: {
           accountRevision: () => accountGeneration,
           isAvailable: () => accountAvailable() && io.canAutoReview === true && !io.isClosed,

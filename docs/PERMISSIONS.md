@@ -10,7 +10,7 @@ reads, memory listing, skill listing/reading, credential-free local MCP status,
 and bounded workspace reads/searches.
 Existing feature opt-ins, model tool support, secret screening and read permissions
 still apply. Workspace/note/memory mutations, every unsandboxed command, public URL
-GETs, MCP setup changes and remote calls/resources, and imported extensions are unavailable, even if described
+GETs, feature setting changes, MCP setup changes and remote calls/resources, and imported extensions are unavailable, even if described
 as read-only. The assistant describes its plan in a normal response and stays in
 Plan until you explicitly change mode. Switching does not execute old proposals.
 Choosing Auto from Plan switches to execution once an available reviewer is selected.

@@ -5,6 +5,7 @@ import { createMemoryExtension } from '@ayayaq/vivi/extensions/memory'
 import { createSkillCatalog, createSkillsExtension } from '@ayayaq/vivi/extensions/skills'
 import { createQuestionExtension } from '@ayayaq/vivi/extensions/questions'
 import { createBuiltinToolset, BUILTIN_TOOL_OUTCOME_POLICIES } from '../dist/tools/tools.js'
+import { createFeatureSettingsExtension } from '../dist/tools/feature-settings.js'
 import { createWorkspaceExtension } from '../dist/workspace/workspace.js'
 import { codeModeTool } from '../dist/code-mode/code-mode.js'
 import { createCommandExtension } from '../dist/commands/commands.js'
@@ -31,14 +32,15 @@ async function packs(save = false) {
     mcp: createMcpExtension({ captureCatalogs: inert, prepareOperation: inert }, [snapshot], inert),
     publicUrl: createPublicUrlExtension(inert),
     questions: createQuestionExtension({ ask: inert }),
-    setup: createMcpSetupExtension({ listLocal: inert, executeSetup: inert })
+    setup: createMcpSetupExtension({ listLocal: inert, executeSetup: inert }),
+    settings: createFeatureSettingsExtension(['memory'], inert).extension
   }
 }
 test('every actual registered owned tool has an explicit outcome policy, including conditional MCP resources', async () => {
   for (const save of [true, false]) {
   const p = await packs(save)
   for (const taskMode of ['execute', 'plan']) for (const notes of [true, false]) {
-    const set = createBuiltinToolset(notes, [], p.memory, p.workspace, p.skills, p.commands, p.mcp, p.publicUrl, taskMode, p.questions, p.setup)
+    const set = createBuiltinToolset(notes, [], p.memory, p.workspace, p.skills, p.commands, p.mcp, p.publicUrl, taskMode, p.questions, p.setup, p.settings)
     try {
       assert.equal(set.tools.some(tool => tool.name === 'save_skill'), save && taskMode === 'execute', 'Skill saving requires an enabled owned capability and Execute mode')
       assert.equal(set.outcomePolicies.size, set.tools.length)

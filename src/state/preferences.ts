@@ -395,7 +395,7 @@ export class PreferenceStore {
       await file.close()
     }
   }
-  async save(input: TuiPreferences): Promise<void> {
+  async save(input: TuiPreferences, beforeReplace?: () => Promise<void>): Promise<void> {
     const preferences = validatePreferences(input, this.secrets)
     const encoded = `${JSON.stringify(preferences)}\n`
     await mkdir(this.directory, { recursive: true, mode: 0o700 })
@@ -427,6 +427,7 @@ export class PreferenceStore {
       ) {
         throw new Error('Session directory changed while saving preferences')
       }
+      if (beforeReplace) await beforeReplace()
       await rename(temporary, target)
       if (process.platform !== 'win32') {
         const handle = await open(

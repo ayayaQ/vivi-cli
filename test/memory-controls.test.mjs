@@ -150,3 +150,40 @@ test('line main omits tools for unknown/no-tools models while memory context rem
     } })
   }), 0)
 })
+
+test('interactive line chat applies approved feature changes at the next turn boundary', async t => {
+  const directory = await fixture(t)
+  await seed(directory)
+  const io = fakeIO(['Enable memory and disable skills and notes', 'Next turn', '/exit'], [true, true, true])
+  io.canAutoReview = true
+  const turns = []
+  const changes = [['memory', true], ['skills', false], ['session_notes', false]]
+  const status = await main(['--no-workspace', '--model', 'gpt-5.1', '--session-dir', directory], {}, {
+    io,
+    providerFactory: () => ({
+      async generate(input) {
+        turns.push(input)
+        return turns.length === 1
+          ? { content: '', toolCalls: changes.map(([setting, enabled]) => ({
+              id: setting, name: 'configure_feature', arguments: { setting, enabled }
+            })) }
+          : answer()
+      }
+    })
+  })
+  assert.equal(status, 0)
+  assert.equal(turns.length, 3)
+  assert.deepEqual(io.requests.map(request => request.call.arguments.setting), changes.map(([setting]) => setting))
+  assert.match(io.requests[0].description, /after this turn.*\n.*selected provider/)
+  assert.deepEqual(turns[0].tools.find(tool => tool.name === 'configure_feature').parameters.properties.setting.enum.toSorted(),
+    ['memory', 'session_notes', 'skills'])
+  for (const turn of turns.slice(0, 2)) {
+    assert(turn.tools.some(tool => tool.name === 'note_read'))
+    assert(turn.tools.some(tool => tool.name === 'list_skills'))
+    assert(!turn.messages.some(message => message.content.includes('I prefer concise replies')))
+  }
+  assert(!turns[2].tools.some(tool => ['note_read', 'list_skills'].includes(tool.name)))
+  assert(turns[2].messages.some(message => message.content.includes('I prefer concise replies')))
+  const receipts = io.results[0].history.filter(message => message.kind === 'tool_result')
+  assert.deepEqual(receipts.map(message => JSON.parse(message.content).status), ['scheduled', 'scheduled', 'scheduled'])
+})
