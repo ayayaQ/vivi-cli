@@ -20,7 +20,7 @@ async function route(t, surface, { text, content, name = 'create_memory', exact 
     const record = (await memory.list()).memories[0]
     arguments_ = { id: record.id, expectedRevision: record.revision, ...(name === 'edit_memory' ? { content } : {}) }
   }
-  const fetches = [], approvals = [], notices = [], modes = []
+  const fetches = [], approvals = [], notices = [], modes = [], actingReviews = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url, 'https://openrouter.ai/api/alpha/decisions')
     assert.equal(init.method, 'POST')
@@ -30,7 +30,7 @@ async function route(t, surface, { text, content, name = 'create_memory', exact 
     assert.equal(body.state.userRequest.text, text)
     assert.deepEqual(body.state.proposedToolCall.arguments, arguments_)
     assert.equal(body.state.untrustedInputData.before, before ?? null)
-    assert.equal(body.state.untrustedInputData.after, content)
+    assert.equal(body.state.untrustedInputData.after, name === 'delete_memory' ? null : content)
     const prepared = body.state.hostState.preparedAction
     assert.equal(prepared.complete, true)
     assert.equal(prepared.effects.length, 1)
@@ -65,15 +65,18 @@ async function route(t, surface, { text, content, name = 'create_memory', exact 
       credentials: { async status() { return { available: false, label: 'Offline mock' } }, async load() {} },
       catalog: { async list() { return { state: 'fresh', models: [{ id: 'deepseek/deepseek-v4.1-flash',
         name: 'Offline chat', conversation: 'supported', tools: 'supported', reasoning: 'unknown', efforts: [] }] } } } }),
-    providerFactory: () => ({ async generate() { return ++round === 1
-      ? { content: '', toolCalls: [{ id: 'memory-routing', name, arguments: arguments_ }] }
-      : { content: 'Done', toolCalls: [] } } })
+    providerFactory: () => ({ async generate({ messages }) {
+      actingReviews.push(...messages.filter(message => message.role === 'system' && message.content.startsWith('Auto review deferred')))
+      return ++round === 1
+        ? { content: '', toolCalls: [{ id: 'memory-routing', name, arguments: arguments_ }] }
+        : { content: 'Done', toolCalls: [] }
+    } })
     // No injected decision factory: this reaches the shipped OpenRouter adapter.
   })
   assert.equal(status, 0)
   const stored = (await memory.list()).memories
   const ledger = await readFile(join(directory, 'decision-ledger.json'), 'utf8').catch(() => undefined)
-  return { fetches, approvals, notices: notices.join(''), modes, stored, ledger }
+  return { fetches, approvals, notices: notices.join(''), modes, stored, ledger, actingReviews }
 }
 
 for (const surface of ['line', 'application']) {
@@ -124,17 +127,24 @@ for (const surface of ['line', 'application']) {
       assert.match(result.notices, /AI recommends rejecting/)
     })
   }
-  test(`${surface}: uncertain exact-action estimate falls back to human`, async t => {
+  test(`${surface}: an inconclusive estimate gives the acting provider revision feedback`, async t => {
     const result = await route(t, surface, { text: 'Maybe blue would suit me.', content: 'Prefer blue.', exact: 0.5 })
     assert.equal(result.fetches.length, 1)
-    assert.equal(result.approvals[0].call.name, 'create_memory')
-    assert.match(result.notices, /Needs your review/)
+    assert.deepEqual(result.approvals, [])
+    assert.match(result.notices, /asked the agent to revise/)
+    assert.equal(result.actingReviews.length, 1)
+    assert.match(result.actingReviews[0].content, /"name":"exact_action_requested","score":0.5,"passed":false/)
+    assert.deepEqual(result.stored, [])
+  })
+  test(`${surface}: an exact requested memory deletion can use Auto`, async t => {
+    const result = await route(t, surface, { name: 'delete_memory', text: 'Delete my blue preference.', before: 'Prefer blue.' })
+    assert.equal(result.fetches.length, 1)
+    assert.deepEqual(result.approvals, [])
     assert.deepEqual(result.stored, [])
   })
   for (const [label, options] of [
     ['Manual', { mode: 'manual', text: 'Remember I prefer blue.', content: 'Prefer blue.' }],
-    ['recognized sensitive content', { text: 'Remember my medication is aspirin.', content: 'My medication is aspirin.' }],
-    ['memory deletion', { name: 'delete_memory', text: 'Delete my blue preference.', before: 'Prefer blue.' }]
+    ['recognized sensitive content', { text: 'Remember my medication is aspirin.', content: 'My medication is aspirin.' }]
   ]) test(`${surface}: ${label} never invokes Jev`, async t => {
     const result = await route(t, surface, options)
     assert.equal(result.fetches.length, 0)

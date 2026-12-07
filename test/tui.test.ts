@@ -1711,27 +1711,29 @@ test('native transcript differentiates user, assistant and activity without chan
   expect(session).toEqual(original)
 })
 
-test('review state, pending approvals and result errors remain prominent while settled activity is muted', async () => {
+test('review states distinguish approval, attention and ordinary progress', async () => {
   const { io, setup, input, frame } = await fixture({ width: 120, height: 40 })
   const session = newSession({ provider: 'openai', model: 'fixture' })
   io.setSession(session); io.runStarted()
   const entry = (label: string): BoxRenderable => setup.renderer.root.findDescendantById('vivi-transcript')!.getChildren()
     .find(node => (node.getChildren()[0] as TextRenderable).plainText === label) as BoxRenderable
-  const colors = (label: string, attention: boolean) => {
+  const colors = (label: string, attention: boolean, approved = false) => {
     const nodes = entry(label).getChildren() as TextRenderable[]
-    expect(nodes[0]!.fg.equals(parseColor(attention ? TUI_THEME.attention : TUI_THEME.muted))).toBe(true)
+    expect(nodes[0]!.fg.equals(parseColor(approved ? TUI_THEME.approved : attention ? TUI_THEME.attention : TUI_THEME.muted))).toBe(true)
     expect(nodes[1]!.fg.equals(parseColor(attention ? TUI_THEME.foreground : TUI_THEME.muted))).toBe(true)
   }
   const context = { sessionId: session.id, runId: 'fixture', callId: 'save', toolName: 'note_set' }
   io.reviewNotice('Reviewing note_set', { ...context, state: 'reviewing' }); await frame()
-  colors('Review · note_set', false)
+  colors('Auto review in progress · note_set', false)
   io.reviewNotice('Needs your review', { ...context, state: 'needs_review' }); await frame()
-  colors('Review · note_set', true)
+  colors('Human approval needed · note_set', true)
   io.reviewNotice('Approved by you; change saved', { ...context, state: 'saved', source: 'human' }); await frame()
-  colors('Review · note_set', false)
+  colors('Approved by you · note_set', false, true)
+  io.reviewNotice('Automatically approved · command launch', { ...context, callId: 'start', toolName: 'command_start', state: 'admitted', source: 'automatic' }); await frame()
+  colors('Auto approved · command_start', false, true)
   for (const state of ['failed', 'unknown'] as const) {
     io.reviewNotice(`Unresolved ${state}`, { ...context, callId: state, toolName: state, state }); await frame()
-    colors(`Review · ${state}`, true)
+    colors(`${state === 'failed' ? 'Review failed' : 'Outcome unconfirmed'} · ${state}`, true)
   }
   io.reviewNotice('Audit could not be saved'); await frame(); colors('Review warning', true)
   const pending = io.approve(request, new AbortController().signal)

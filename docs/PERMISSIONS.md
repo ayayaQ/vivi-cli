@@ -42,15 +42,17 @@ Auto or Skip choice and becomes the new remembered mode on an interactive launch
 Replacing an API key revokes enrollment immediately, including if the subsequent
 model picker is cancelled; start a new conversation before enrolling again.
 
-When enrolled, only tool calls implementing the current user’s requested
-session `note_set`, app-wide memory create/edit, selected-workspace text creation/precise edits, or exact public URL GET requests may be automatically approved.
-The corresponding notes/memory/workspace and tool feature gates must already be enabled.
-Delete, `/memories` manager mutations, excluded actions and hard denials remain
-outside Auto review. A model recommendation never relaxes host policy or skips
-the exact proposal’s final freshness and revision checks.
+Auto assesses the exact action in the context of the current request. Routine
+intermediate steps can qualify without the user spelling out a tool name or command.
+Eligible actions include shell launches, workspace and memory changes, skill saves,
+connected MCP operations, and web requests. Existing capability gates apply.
+Explicit management controls such as MCP setup and sign-in keep their own approval
+paths. Each tool still checks that its prepared action is current before execution.
 
 The review sends the exact current user request, tool arguments and prepared
-before/after changed text, workspace-relative paths and full-file hashes, or full URL/destination/method/limits/redirect scope to the currently selected existing account: OpenAI
+before/after changed text, workspace-relative paths and full-file hashes, resolved
+command executable and arguments, connected MCP operation details, or exact web
+request details. The selected reviewer receives this data through OpenAI
 `gpt-6-luna`, or OpenRouter routed to TypeSafe `typesafe/jev-1.13`. It uses only
 that account’s configured key, with no copied credential store, account discovery,
 cross-provider fallback or live model selection. Enabling Auto allows this bounded
@@ -62,10 +64,8 @@ sensitive stays Manual and is not sent to the decision provider. This lexical
 filter cannot reliably identify every private detail. Keep Manual if you do not
 want potentially private text shared. A conversation or provider/account change
 disables Auto; this product setting is not global permission
-to transmit credentials or unrelated content. The automatic-save policy remains
-ordinary non-sensitive note/memory create/edit, scoped text creation/precise edits and exact public URL GET requests only; enabling Auto does not expand
-which actions may execute automatically. This adds API charges. Review
-is limited to two calls per turn, an eight-second deadline and 16 KiB for the
+to transmit credentials or unrelated content. This adds API charges. Review
+is limited to sixteen calls per turn, an eight-second deadline and 16 KiB for the
 full decision request. Larger exact evidence stays Manual without truncation;
 there is no hard prepaid USD cost guarantee. Returned review usage and any
 reported cost are recorded separately from chat/session usage.
@@ -90,17 +90,27 @@ and do not establish comparable behavior between providers. Model estimates
 can be wrong and do not prove authorization. Any check at or below `0.05`
 still recommends rejection; changing the allow threshold never changes this
 fixed rejection cutoff, host blocks, sensitive-data handling, or human-only actions.
-Review summaries show the lowest requirement estimate, the threshold actually
-used, and the coded outcome, with each requirement's estimate available in the
-details. These are estimates for individual requirements, **not an overall
-probability of approval or safety**. Local reads do not receive fabricated
-reviewer scores. Human-only and blocked actions retain their existing routing;
-missing or invalid reviewer scores are never shown as 0%. Audit metadata retains
-the effective threshold used for a decision.
+Full-screen approvals show the exact action followed by the reviewer’s
+recommendation and one bar per scored requirement. The transcript keeps a compact
+summary with a bar for the lowest estimate and values for the other checks. The
+pass threshold applies to each check. Privacy screening and unavailable reviews
+show an explanation in place of scores. Audit metadata retains the effective
+threshold used for a decision.
 A model rejection may still be reviewed by a human when host policy allows it.
-Uncertain, malformed, failed, stale or over-budget reviews use the ordinary
-human approval path; cancelled reviews cannot commit. The UI reports review
-progress and settled outcomes without exposing model reasoning or credentials.
+For inconclusive scores, Auto gives the agent the failed checks and their scores
+after the first two deferred proposals in a turn. The agent can use the feedback
+to propose a revised action. A third inconclusive proposal goes to human review.
+Submitting the same deferred proposal again uses the earlier assessment and
+counts toward the limit. Explicit reviewer rejections, privacy blocks and
+unavailable reviews use the ordinary approval path. Stale or cancelled proposals
+cannot commit. The UI shows each request for revision and the eventual decision.
+If OpenAI returns an invalid response, Vivi can retry that review once per turn
+within the same deadline and call budget. A persistent failure shows the HTTP
+status, response type, and OpenAI request ID when available.
+
+The terminal labels approvals, denials, and requests for human review separately
+from tool results. A command approval covers the launch proposal. The process
+status and any observed outcomes appear in its tool card. See [reviewed commands](WORKSPACE_TOOLS.md#reviewed-commands).
 
 ## Skip permissions
 

@@ -56,10 +56,12 @@ For account-independent line management, run
 Starting a trusted server runs its code with your OS permissions before any
 tool-call approval. It can access files and network; this is not a sandbox.
 Connected, ready catalogs expose bounded tool aliases and schemas to the agent.
-Remote tool calls and resource reads require human approval in Manual and Auto
-review; explicitly enrolled Skip permissions skips ordinary prompts only for already-connected servers. Reads use exact discovered resource URIs. Admitted scalar RFC 6570 templates can
-propose one expanded absolute URI with every variable supplied as a string; the
-existing human approval shows the template, exact values and expanded URI.
+Manual requires human approval for remote tool calls and resource reads. Auto
+assesses the exact connected request for risk. Skip permissions bypasses ordinary
+prompts for already-connected servers. Reads use exact discovered resource URIs.
+Admitted scalar RFC 6570 templates can propose one expanded absolute URI with
+every variable supplied as a string. The review uses the template, exact values
+and expanded URI.
 Unsupported templates remain metadata only. Expansion performs no I/O, URI
 normalization, completion or linked reads.
 Unsupported schemas are quarantined; stale catalogs and changed connections block

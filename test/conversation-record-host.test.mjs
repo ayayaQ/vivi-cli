@@ -447,18 +447,25 @@ test('actual CLI exact owned MCP response status and unknown effects survive liv
   assert(outcomes.writes.some(rows => rows.some(row => row.state === 'settled')))
 })
 
-test('actual CLI auto mode still manually denies an MCP operation and records exact definite no-send evidence', async t => {
+test('actual CLI auto review routes an MCP rejection to human denial and records definite no-send evidence', async t => {
   const mcp = syntheticMcp(), outcomes = outcomeStore()
-  let approvals = 0, evaluations = 0
+  const approvals = [], decisions = []
+  let evaluations = 0
   const subject = await fixture(t, { options: { mcp: mcp.manager, mcpOutcomes: outcomes,
-    async approve() { approvals++; return false }, decisionReview: { canAutoReview: true, accountRevision: () => 'owned-account',
-      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate() { evaluations++; assert.fail('MCP is always manually reviewed') } },
-      ledger: { async upsert() { assert.fail('Manual MCP operations have no local-write model-review ledger') } } } },
+    async approve(request) { approvals.push(request); return false }, decisionReview: { canAutoReview: true, accountRevision: () => 'owned-account',
+      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
+        evaluations++
+        return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+          answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 0.01 })) }
+      } }, ledger: { async upsert(record) { decisions.push(record) } } } },
     generate(_value, _signal, _options, round) { return round === 1 ? answer('', [mcp.call('denied-mcp-call')]) : answer('MCP denied') }
   })
   subject.host.setApprovalMode('auto')
   const result = await subject.host.send('Propose an exact manual MCP operation')
-  assert.equal(approvals, 1); assert.equal(evaluations, 0); assert.equal(mcp.invocations.length, 0)
+  assert.equal(evaluations, 1); assert.equal(mcp.invocations.length, 0)
+  assert.deepEqual(approvals.map(request => request.call), [mcp.call('denied-mcp-call')])
+  assert.equal(approvals[0].autoReview.evaluation.outcome, 'deny')
+  assert.equal(decisions.at(-1).source, 'human-deny')
   assert.equal(JSON.parse(toolResults(result.history)[0].content).requestSent, false)
   const { replay } = await assertPaired(t, subject, result)
   assert.equal(replay.projection.outcomes[0].effect, 'not_attempted')

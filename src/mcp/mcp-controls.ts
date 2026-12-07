@@ -267,7 +267,7 @@ export async function manageMcp(
     const selected = category.entries[entry]
     if (selected)
       io.write(
-        `Server: ${status.server.id}\n${kind === 'tools' ? 'Tool name' : kind === 'resources' ? 'Resource URI' : 'URI template'}: ${mcpDisplayJson(selected.remoteKey)}\nStatus: ${selected.state}${selected.reason ? ` · ${selected.reason}` : ''}\n${kind === 'resourceTemplates' ? 'Admitted scalar URI templates can be expanded for a separately reviewed resource read; browsing retrieves no contents. Unsupported templates remain metadata only' : 'Ready tools and discovered concrete resources are available to the agent with separate human approval'}\n`,
+        `Server: ${status.server.id}\n${kind === 'tools' ? 'Tool name' : kind === 'resources' ? 'Resource URI' : 'URI template'}: ${mcpDisplayJson(selected.remoteKey)}\nStatus: ${selected.state}${selected.reason ? ` · ${selected.reason}` : ''}\n${kind === 'resourceTemplates' ? 'Admitted scalar URI templates can be expanded for a resource read; browsing retrieves no contents. Unsupported templates remain metadata only' : 'Ready tools and discovered concrete resources are available to the agent'}\nConnected calls and resource reads use the selected permission mode.\n`,
       )
   }
   const cleanupUnavailableConfiguration = async (): Promise<void> => {
@@ -331,7 +331,7 @@ export async function manageMcp(
       const statuses = manager.statuses()
       const snapshotRevision = manager.configurationRevision()
       io.write(
-        `MCP · ${statuses.length} configured servers · separate human approval for calls and reads · choose a server to connect or sign in\n`,
+        `MCP · ${statuses.length} configured servers · choose a server to connect or sign in\n`,
       )
       const selected = await choose('MCP connections', [
         { name: 'Back', value: 'back' },

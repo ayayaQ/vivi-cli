@@ -60,7 +60,8 @@ test('native mode picker defaults Manual, briefly describes Auto, and Manual req
   expect(picker.getSelectedIndex()).toBe(0)
   expect(picker.options.map(option => option.name)).toEqual(['Manual', 'Auto review', 'Skip permissions', 'Plan'])
   const contents = text(f.setup.renderer.root)
-  expect(contents).toContain('OpenAI reviews eligible actions automatically; extra API charges may apply')
+  expect(contents).toContain('OpenAI reviews exact tool proposals')
+  expect(contents).toContain('extra API charges')
   expect(contents).not.toContain('Auto sends your current request')
   f.input.pressEnter()
   await selecting

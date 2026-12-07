@@ -81,7 +81,13 @@ import { sessionDisplayTitle } from '../../conversation/session-display.js'
 import type { ApprovalMode, ReviewNotice } from '../../permissions/auto-review.js'
 import { conversationModeLabel } from '../../permissions/task-mode.js'
 import type { TaskMode } from '../../permissions/task-mode.js'
-import { reviewNoticeSettled } from '../../permissions/auto-review.js'
+import {
+  estimatePercent,
+  reviewEvaluationChecks,
+  reviewEvaluationThreshold,
+  reviewFallbackDescription,
+  reviewNoticeSettled,
+} from '../../permissions/auto-review.js'
 import {
   createCliToolPresentation,
   cliHistoryToolPresentation,
@@ -145,6 +151,8 @@ export const TUI_THEME = {
   rowBackground: '#24212d',
   muted: RGBA.defaultForeground(),
   attention: '#fbbf24',
+  approved: '#86efac',
+  rejected: '#fca5a5',
 } as const
 const TEXT_SELECTION = {
   selectionBg: RGBA.fromHex(TUI_THEME.selectedBackground),
@@ -326,6 +334,7 @@ interface DisplayEntry {
   review?: ReviewNotice
   historyStart?: number
   approval?: object
+  approvalReview?: Omit<NonNullable<ApprovalRequest['autoReview']>, 'actionDescription'>
   workspaceDiff?: string
   images?: readonly ToolImageReference[]
   tool?: {
@@ -520,7 +529,12 @@ export class OpenTuiIO implements ChatIO {
   >()
   private liveHistoryIndex = 0
   private activeApproval:
-    | { token: object; toolKey: string | undefined; oversized: boolean }
+    | {
+        token: object
+        toolKey: string | undefined
+        oversized: boolean
+        reviewKey: string | undefined
+      }
     | undefined
   private displaySequence = 0
   private resultNotices: DisplayEntry[] = []
@@ -3621,9 +3635,12 @@ export class OpenTuiIO implements ChatIO {
     if (this.closed || signal.aborted) return false
     const publicUrl = request.call.name === 'fetch_url'
     const skillSave = request.call.name === 'save_skill'
+    const command = ['command_start', 'command_restart'].includes(request.call.name)
+    const review = request.autoReview
+    const actionDescription = review?.actionDescription ?? request.description
     const limit =
       request.call.name === 'code_mode' ? MAX_CODE_MODE_APPROVAL_BODY : MAX_APPROVAL_BODY
-    if (request.description.length > limit) {
+    if (Math.max(actionDescription.length, request.description.length) > limit) {
       this.write('Approval denied: exact review exceeds the display limit\n')
       return false
     }
@@ -3637,7 +3654,16 @@ export class OpenTuiIO implements ChatIO {
     const approval = {
       token: {},
       toolKey: this.liveToolCalls.get(request.call.id)?.key,
-      oversized: request.description.length > MAX_DISPLAY,
+      oversized: actionDescription.length > MAX_DISPLAY,
+      reviewKey: request.autoReview
+        ? this.reviewNotices.find(
+            entry =>
+              entry.historyStart === this.turnHistoryStart &&
+              entry.review?.callId === request.call.id &&
+              entry.review.toolName === request.call.name &&
+              entry.review.state === 'needs_review',
+          )?.reviewKey
+        : undefined,
     }
     this.activeApproval = approval
     const scope =
@@ -3647,29 +3673,47 @@ export class OpenTuiIO implements ChatIO {
     const workspace =
       ['workspace_create_text', 'workspace_edit_text'].includes(request.call.name) &&
       request.workspaceDiff
-        ? workspaceDiffPresentation(request.description, request.workspaceDiff)
+        ? workspaceDiffPresentation(actionDescription, request.workspaceDiff)
         : undefined
     this.appendEntry({
       category: 'activity',
       attention: true,
-      label: workspace ? workspace.path : `Approval required · ${scope}`,
-      content: workspace?.content ?? request.description,
+      label: workspace
+        ? workspace.path
+        : command
+          ? 'Command launch'
+          : `Approval required · ${scope}`,
+      content: workspace?.content ?? actionDescription,
       markdown: false,
       approval: approval.token,
+      ...(review
+        ? {
+            approvalReview: {
+              explanation: review.explanation,
+              ...(review.evaluation ? { evaluation: review.evaluation } : {}),
+            },
+          }
+        : {}),
       ...(workspace ? { workspaceDiff: workspace.content } : {}),
     })
     const title = publicUrl
       ? 'Review this public URL request'
       : skillSave
         ? 'Save skill?'
-        : 'Review this change'
-    this.updateStatus(`Approval required${workspace ? '' : ` · ${scope}`}`)
+        : command
+          ? 'Run this command?'
+          : 'Review this change'
+    this.updateStatus(`Approval required${workspace || command ? '' : ` · ${scope}`}`)
     const answer = this.openInput(
       'approval',
       title,
       '',
       signal,
-      skillSave ? { deny: 'Deny', allow: 'Save skill' } : undefined,
+      skillSave
+        ? { deny: 'Deny', allow: 'Save skill' }
+        : command
+          ? { deny: 'Deny', allow: 'Approve launch' }
+          : undefined,
     )
     this.pickerBox.title = title
     this.pickerBox.height = 4
@@ -3692,7 +3736,7 @@ export class OpenTuiIO implements ChatIO {
     } finally {
       if (this.activeApproval === approval) {
         this.activeApproval = undefined
-        if (approval.oversized) {
+        if (approval.oversized || command || request.autoReview) {
           this.entries = this.entries.filter(entry => entry.approval !== approval.token)
           this.rebuild()
         }
@@ -4125,13 +4169,17 @@ export class OpenTuiIO implements ChatIO {
   private addEntry(entry: DisplayEntry): Renderable {
     const user = entry.category === 'user'
     const activity = entry.category === 'activity'
+    const approved =
+      entry.review?.source !== 'skip' && ['admitted', 'saved'].includes(entry.review?.state ?? '')
     const headerColor = user
       ? TUI_THEME.lavender
-      : entry.attention
-        ? TUI_THEME.attention
-        : activity
-          ? TUI_THEME.muted
-          : TUI_THEME.pink
+      : approved
+        ? TUI_THEME.approved
+        : entry.attention
+          ? TUI_THEME.attention
+          : activity
+            ? TUI_THEME.muted
+            : TUI_THEME.pink
     const bodyColor = user ? TUI_THEME.highlightForeground : TUI_THEME.foreground
     const bodyAttributes = activity && !entry.attention ? TextAttributes.DIM : 0
     const box = new BoxRenderable(this.renderer, {
@@ -4154,7 +4202,11 @@ export class OpenTuiIO implements ChatIO {
           ...TEXT_SELECTION,
           content: entry.label,
           fg: headerColor,
-          attributes: activity && !entry.attention ? TextAttributes.DIM : 0,
+          attributes: entry.review
+            ? TextAttributes.BOLD
+            : activity && !entry.attention
+              ? TextAttributes.DIM
+              : 0,
           flexShrink: 0,
           wrapMode: 'word',
         }),
@@ -4294,8 +4346,90 @@ export class OpenTuiIO implements ChatIO {
             : new TextRenderable(this.renderer, options),
       )
     }
+    this.addReviewScores(box, entry)
     this.transcript.add(box)
     return box
+  }
+  private addReviewScores(box: BoxRenderable, entry: DisplayEntry): void {
+    const pending = entry.approvalReview
+    const evaluation = pending?.evaluation ?? entry.review?.evaluation
+    const add = (content: string | StyledText, emphasized = false): void => {
+      box.add(
+        new TextRenderable(this.renderer, {
+          ...TEXT_SELECTION,
+          content: typeof content === 'string' ? this.safe(content, 2048) : content,
+          fg: TUI_THEME.foreground,
+          attributes: emphasized ? TextAttributes.BOLD : 0,
+          width: '100%',
+          flexShrink: 0,
+          wrapMode: 'word',
+        }),
+      )
+    }
+    if (!evaluation) {
+      if (pending) add(`Reviewer not called · ${pending.explanation}`)
+      return
+    }
+    const checks = reviewEvaluationChecks(evaluation)
+    if (!checks.length) {
+      const label =
+        evaluation.kind === 'not-reviewed' ? 'Reviewer not called' : 'Reviewer scores unavailable'
+      // The pending explanation includes transport details such as the HTTP status.
+      const explanation =
+        pending?.explanation ??
+        reviewFallbackDescription(
+          evaluation.kind === 'model' ? 'invalid_response' : evaluation.reasonCode,
+        )
+      add(`${label} · ${explanation}`)
+      return
+    }
+    const verdict =
+      evaluation.outcome === 'allow'
+        ? 'Reviewer recommends approval'
+        : evaluation.outcome === 'deny'
+          ? 'Reviewer recommends rejection'
+          : 'Reviewer requests human review'
+    add(`${verdict} · ${evaluation.provider} / ${evaluation.model}`, Boolean(pending))
+    const threshold = reviewEvaluationThreshold(evaluation)
+    if (pending) add(`Model score per check · Pass at ${threshold}`)
+    const weakest = checks.reduce((left, right) =>
+      left.probability <= right.probability ? left : right,
+    )
+    for (const check of pending ? checks : [weakest]) {
+      const filled = Math.floor(check.probability * 10)
+      const passed = check.reasonCode === 'allow_threshold_met'
+      const rejected = check.reasonCode === 'deny_threshold_met'
+      const color = passed
+        ? TUI_THEME.approved
+        : rejected
+          ? TUI_THEME.rejected
+          : TUI_THEME.attention
+      add(
+        new StyledText([
+          { __isChunk: true, text: `${check.label.padEnd(pending ? 21 : 0)} ` },
+          { __isChunk: true, text: '█'.repeat(filled), fg: RGBA.fromHex(color) },
+          { __isChunk: true, text: '░'.repeat(10 - filled), attributes: TextAttributes.DIM },
+          {
+            __isChunk: true,
+            text: ` ${estimatePercent(check.probability)} · ${pending ? (passed ? 'Pass' : rejected ? 'Reject' : 'Below threshold') : `pass at ${threshold}`}`,
+          },
+        ]),
+      )
+    }
+    if (!pending)
+      add(
+        checks
+          .filter(check => check !== weakest)
+          .map(check => `${check.label} ${estimatePercent(check.probability)}`)
+          .join(' · '),
+      )
+    if (
+      pending &&
+      !['requirements_met', 'uncertain', 'provider_recommended_reject'].includes(
+        evaluation.reasonCode,
+      )
+    )
+      add(pending.explanation)
   }
   private toggleToolDetails(key: string): void {
     this.mouseActivation.clear()
@@ -4413,7 +4547,15 @@ export class OpenTuiIO implements ChatIO {
     this.partial = undefined
     this.partialBox = undefined
     this.trimEntries()
-    for (const entry of this.entries) this.addEntry(entry)
+    for (const entry of this.entries) {
+      if (
+        entry.reviewKey &&
+        entry.reviewKey === this.activeApproval?.reviewKey &&
+        entry.review?.state === 'needs_review'
+      )
+        continue
+      this.addEntry(entry)
+    }
     if (this.streamed || this.streamOverflow) this.showPartial()
   }
   private appendEntry(entry: DisplayEntry): void {
@@ -4676,29 +4818,34 @@ export class OpenTuiIO implements ChatIO {
       if (!entry.review || reviewNoticeSettled(entry.review)) continue
       const unknown = entry.review.state === 'saving'
       const publicUrl = entry.review.toolName === 'fetch_url'
+      const command = ['command_start', 'command_restart'].includes(entry.review.toolName)
       const mcp =
         entry.review.toolName.startsWith('mcp_') ||
         ['list_mcp_resources', 'read_mcp_resource', 'read_mcp_resource_template'].includes(
           entry.review.toolName,
         )
       this.reviewNotice(
-        publicUrl
-          ? unknown
-            ? 'Public URL admission could not be confirmed; no fetch result was confirmed'
-            : outcome === 'cancelled'
-              ? 'Review cancelled; this public URL request was not approved'
-              : 'Review ended before this public URL request was approved'
-          : mcp
+        command
+          ? outcome === 'cancelled'
+            ? 'Command review was cancelled.'
+            : 'Command approval could not be confirmed.'
+          : publicUrl
             ? unknown
-              ? 'The MCP operation outcome could not be confirmed; check the remote service before retrying'
+              ? 'Public URL admission could not be confirmed; no fetch result was confirmed'
               : outcome === 'cancelled'
-                ? 'Review cancelled; no MCP operation was started'
-                : 'Review ended before an MCP operation was started'
-            : unknown
-              ? 'The write outcome could not be confirmed; check the resource before retrying'
-              : outcome === 'cancelled'
-                ? 'Review cancelled; no save was made'
-                : 'Review ended without a confirmed save',
+                ? 'Review cancelled; this public URL request was not approved'
+                : 'Review ended before this public URL request was approved'
+            : mcp
+              ? unknown
+                ? 'The MCP operation outcome could not be confirmed; check the remote service before retrying'
+                : outcome === 'cancelled'
+                  ? 'Review cancelled; no MCP operation was started'
+                  : 'Review ended before an MCP operation was started'
+              : unknown
+                ? 'The write outcome could not be confirmed; check the resource before retrying'
+                : outcome === 'cancelled'
+                  ? 'Review cancelled; no save was made'
+                  : 'Review ended without a confirmed save',
         {
           ...entry.review,
           state: unknown ? 'unknown' : outcome === 'cancelled' ? 'cancelled' : 'failed',
@@ -4807,14 +4954,16 @@ export class OpenTuiIO implements ChatIO {
     if (previous?.review && reviewNoticeSettled(previous.review)) return
     if (
       context &&
+      context.state !== 'admitted' &&
       (previous?.historyStart ?? this.turnHistoryStart) === this.turnHistoryStart &&
       this.liveToolCalls.get(context.callId)?.call.name === context.toolName
     ) {
       const state: Record<
-        ReviewNotice['state'],
+        Exclude<ReviewNotice['state'], 'admitted'>,
         readonly [ToolPresentationStatus, ToolPresentationEffect]
       > = {
         reviewing: ['running', 'not_attempted'],
+        revision_requested: ['denied', 'not_attempted'],
         needs_review: ['approval_required', 'not_attempted'],
         saving: ['running', 'unknown'],
         saved: ['succeeded', 'confirmed'],
@@ -4825,12 +4974,13 @@ export class OpenTuiIO implements ChatIO {
       }
       // URL review settles admission only; the owned fetch/result events supply network evidence.
       const presentation =
-        context.toolName === 'fetch_url' && ['saving', 'saved'].includes(context.state)
+        ['fetch_url', 'command_start', 'command_restart'].includes(context.toolName) &&
+        ['saving', 'saved'].includes(context.state)
           ? (['running', 'not_attempted'] as const)
           : state[context.state]
-      this.showTool(context.callId, ...presentation, message)
+      this.showTool(context.callId, ...presentation, context.summary ?? message)
     }
-    const content = this.safe(message, 2048)
+    const content = this.safe(context?.summary ?? message, 2048)
     if (
       !context &&
       this.reviewNotices.some(
@@ -4841,12 +4991,30 @@ export class OpenTuiIO implements ChatIO {
       )
     )
       return
+    const label =
+      context &&
+      {
+        reviewing: 'Auto review in progress',
+        revision_requested: 'Revision requested',
+        needs_review: 'Human approval needed',
+        admitted: context.source === 'human' ? 'Approved by you' : 'Auto approved',
+        saving: 'Applying approval',
+        saved: context.source === 'automatic' ? 'Auto approved' : 'Approved by you',
+        denied: 'Denied by you',
+        cancelled: 'Review cancelled',
+        failed: 'Review failed',
+        unknown: 'Outcome unconfirmed',
+      }[context.state]
     const entry: DisplayEntry = {
       category: 'activity',
-      attention: !context || ['needs_review', 'failed', 'unknown'].includes(context.state),
+      attention:
+        !context ||
+        ['needs_review', 'revision_requested', 'denied', 'cancelled', 'failed', 'unknown'].includes(
+          context.state,
+        ),
       label: context
         ? this.safe(
-            `${context.source === 'skip' ? 'Skip permissions' : 'Review'} · ${context.toolName}`,
+            `${context.source === 'skip' ? 'Skip permissions' : label} · ${context.toolName}`,
             4096,
           )
         : 'Review warning',

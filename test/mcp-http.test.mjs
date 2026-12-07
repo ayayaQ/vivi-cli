@@ -236,19 +236,28 @@ test('cancelled modern metadata with 202 and no stream drops its owned request c
 })
 for (const kind of ['tools', 'resourceTemplates']) test(`HTTP host retains exact human approval and durable ${kind} outcome evidence in Auto mode`, async t => {
   const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/conversation/session.js')
-  const subject = await fixture(t, base.protocol, { templates: kind === 'resourceTemplates' }), operation = await subject.prepare(kind), approvals = []
+  const subject = await fixture(t, base.protocol, { templates: kind === 'resourceTemplates' }), operation = await subject.prepare(kind)
+  const approvals = [], decisions = []
   let rounds = 0, reviews = 0
   const host = await CliHost.create({ store: new FileSessionStore(join(subject.directory, 'sessions')), mcp: subject.manager,
-    settings: { provider: 'openai', model: 'owned-fixture' }, approve: async request => { approvals.push(request); return true },
-    decisionReview: { canAutoReview: true, accountRevision: () => 'owned-fixture-account', provider: { id: 'openai', model: 'gpt-6-luna', async evaluate() { reviews++; throw new Error('MCP must remain human-reviewed') } }, ledger: { async upsert() { throw new Error('MCP must never enter Auto audit') } } },
+    settings: { provider: 'openai', model: 'owned-fixture' }, approve: async request => { assert.equal(subject.effects.length, 0); approvals.push(request); return true },
+    decisionReview: { canAutoReview: true, accountRevision: () => 'owned-fixture-account',
+      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
+        reviews++
+        return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+          answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 0.01 })) }
+      } }, ledger: { async upsert(record) { decisions.push(record) } } },
     provider: { async generate() { return ++rounds === 1 ? { content: '', toolCalls: [{ id: 'owned-http-host-call', name: operation.call.name, arguments: operation.call.arguments }] }
       : { content: 'Owned HTTP host complete', toolCalls: [] } } } })
   t.after(() => host.shutdown())
   host.setApprovalMode('auto')
   assert.equal(host.approvalMode, 'auto')
   const completed = await host.send('Use the owned HTTP fixture')
-  assert.equal(completed.status, 'completed'); assert.equal(approvals.length, 1); assert.equal(reviews, 0); assert.equal(subject.effects.length, 1)
-  assert.equal(approvals[0].call.name, operation.call.name); assert.match(approvals[0].description, /one attempt/)
+  assert.equal(completed.status, 'completed'); assert.equal(approvals.length, 1); assert.equal(reviews, 1); assert.equal(subject.effects.length, 1)
+  assert.equal(approvals[0].call.name, operation.call.name); assert.deepEqual(approvals[0].call.arguments, operation.call.arguments)
+  assert.match(approvals[0].description, /one attempt/)
+  assert.equal(approvals[0].autoReview.evaluation.outcome, 'deny')
+  assert.equal(decisions.at(-1).source, 'human-once')
   assert.match(JSON.stringify(completed.history), kind === 'tools' ? /HTTP_CONFIRMED/ : /HTTP_RESOURCE/)
   if (kind === 'resourceTemplates') {
     assert(approvals[0].description.includes(expandedUri)); assert.equal(subject.effects[0].params.uri, expandedUri)

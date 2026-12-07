@@ -543,7 +543,7 @@ test('fetch_url audit rows distinguish network admission from transmission and n
   assert(stored.includes('network-admission'))
   assert(!stored.includes('https://')); assert(!stored.includes('body'))
   assert.throws(() => validateDecisionLedgerRecord(record({ toolName: 'fetch_url' })), /invalid action kind/)
-  assert.throws(() => validateDecisionLedgerRecord(record({ toolName: 'fetch_url', actionKind: 'network-admission', resultRevision: 'a'.repeat(64) })), /no retrieval revision/)
+  assert.throws(() => validateDecisionLedgerRecord(record({ toolName: 'fetch_url', actionKind: 'network-admission', resultRevision: 'a'.repeat(64) })), /admission has no result revision/)
   for (const actionKind of ['retrieved', 'transmitted', 'network-admission-extra']) {
     assert.throws(() => validateDecisionLedgerRecord(record({ toolName: 'fetch_url', actionKind })), /invalid action kind/)
   }

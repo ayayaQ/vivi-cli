@@ -154,7 +154,7 @@ test('ordinary unqualified PowerShell completes an explicitly approved bounded w
       if (request.call.name === 'command_start') {
         assert.deepEqual(request.call.arguments.args, args)
         assert.equal(request.call.arguments.timeoutMs, timeoutMs)
-        assert.ok(request.description.includes('Hard timeout: 50000 ms'))
+        assert.match(request.description, new RegExp(`\\bhard timeout:? ${timeoutMs} ms\\b`, 'i'))
         assert.ok(request.description.includes('unsandboxed'))
       }
       return true

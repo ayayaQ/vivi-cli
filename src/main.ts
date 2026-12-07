@@ -59,7 +59,7 @@ import {
 import type { CredentialStore } from './state/credentials.js'
 import { createCredentialStore, validateApiKey } from './state/credentials.js'
 import type { ApprovalMode } from './permissions/auto-review.js'
-import { assertReviewTransportCurrent } from './permissions/auto-review.js'
+import { assertReviewTransportCurrent, recordReviewResponse } from './permissions/auto-review.js'
 import { FileDecisionLedger } from './permissions/decision-ledger.js'
 import { PreferenceStore, DEFAULT_PREFERENCES } from './state/preferences.js'
 import { PromptHistoryStore } from './state/prompt-history.js'
@@ -171,16 +171,16 @@ Saved memory is off by default. When enabled, it is sent to the selected provide
 Workspace defaults to the directory where vivi was launched; --workspace overrides it, --no-workspace disables it.
 Selected files may be sent to your provider and saved in session history.
 Workspace tools omit symlinks and private/ignored files; text writes require review; this is not an OS sandbox.
-/commands off disables command proposals; /commands on restores them for this launch/session. Every unsandboxed process requires exact human approval in Manual/Auto; Skip permissions requires separate enrollment; piped approval is denied.
+/commands off disables command proposals and /commands on restores them for this launch/session. Manual asks before each unsandboxed launch and Auto reviews the exact command for risk. Piped input cannot grant approval.
 /processes lists background jobs; /processes logs ID, stop ID, restart ID and stop-all manage them. F6 stops the selected background job; F7 stops all, including while the agent works.
 /memories lists, adds, edits, deletes, enables or disables saved memory.
 /mode selects Manual / Auto review / Skip permissions / Plan; /mode plan enters read-only planning and /mode manual returns to human-reviewed execution.
 /auto-threshold [90–100|default] saves this reviewer’s requirement cutoff (0.1 percentage-point steps); changes disable Auto; select Auto again with /mode.
 Public fetch_url reads bounded public HTTPS pages through host review; no login, cookies, JavaScript, downloads or private/local targets.
-Auto review adds API charges; eligible current-request note/memory, scoped text creation/precise-edit and public URL GET tool calls can use it.
+Auto review assesses eligible tool calls for risk and may add API charges. This includes shell launches, workspace and memory changes, skill saves, connected MCP calls and web requests.
 /skills lists and inspects instruction-only skills; creation uses reviewed agent drafts.
 /mcp configures trusted installed stdio servers and Streamable HTTP endpoints; fresh human connection approval is required.
-MCP connections start disabled each launch. HTTPS entries guide reviewed browser sign-in and public client setup; browser sign-in and connection use one reviewed setup approval. Approved sign-in can be saved in OS-protected encrypted storage and refreshed before a later approved Connect. Explicit session-only sign-in is available; Sign out forgets saved tokens locally. Remote operations need human approval in Manual/Auto; enrolled Skip applies only to already-connected servers.
+MCP connections start disabled each launch. HTTPS entries guide reviewed browser sign-in and public client setup; browser sign-in and connection use one reviewed setup approval. Approved sign-in can be saved in OS-protected encrypted storage and refreshed before a later approved Connect. Explicit session-only sign-in is available; Sign out forgets saved tokens locally. Remote operations on connected servers use the active permission mode.
 Skills are app-wide standard SKILL.md files. Metadata and selected text go to your provider.
 The bundled creator is read-only. Scripts are never executed; workspace skills are never auto-loaded.
 `
@@ -531,9 +531,23 @@ export function decisionProviderForSession(
     beforeRequest?.()
     return globalThis.fetch(input, init)
   }
-  return session.provider === 'openai'
-    ? createOpenAIDecisionProvider({ apiKey, timeoutMs: 8_000, fetch: guardedFetch })
-    : createOpenRouterDecisionProvider({ apiKey, timeoutMs: 8_000, fetch: guardedFetch })
+  if (session.provider === 'openrouter')
+    return createOpenRouterDecisionProvider({ apiKey, timeoutMs: 8_000, fetch: guardedFetch })
+  const provider: DecisionProvider = {
+    id: 'openai',
+    model: 'gpt-6-luna',
+    evaluate: (request, signal) =>
+      createOpenAIDecisionProvider({
+        apiKey,
+        timeoutMs: 8_000,
+        fetch: async (input, init) => {
+          const response = await guardedFetch(input, init)
+          recordReviewResponse(request, response)
+          return response
+        },
+      }).evaluate(request, signal),
+  }
+  return Object.freeze(provider)
 }
 
 /** Construct only when an enrolled eligible action actually requests review. */

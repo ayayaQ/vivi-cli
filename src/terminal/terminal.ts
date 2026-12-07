@@ -353,7 +353,7 @@ export function autoReviewDisclosure(
   provider: 'openai' | 'openrouter',
   deepSeekWeb = false,
 ): string {
-  return `${provider === 'openai' ? 'OpenAI reviews' : 'OpenRouter and TypeSafe review'} eligible actions automatically; extra API charges may apply. Code Mode shares scripts and diffs.${deepSeekWeb ? ' DeepSeek web requests are billed separately.' : ''}`
+  return `${provider === 'openai' ? 'OpenAI reviews' : 'OpenRouter and TypeSafe review'} exact tool proposals. Scripts and diffs may be shared. Review may incur extra API charges.${deepSeekWeb ? ' DeepSeek web requests are billed separately.' : ''}`
 }
 
 type ModeChooser = (
@@ -594,7 +594,7 @@ export async function runModeControl(
   }
 }
 export const SKILLS_DISCLOSURE =
-  'Skills are instruction-only standard SKILL.md files in this CLI’s app-wide local store. Metadata and selected text are sent to your provider when enabled. Creator drafts can be saved to the app-owned SQLite installed store after exact-content human review, including in Auto and Skip permissions modes; changes are available next turn. Plan and noninteractive launches cannot save. Legacy folders and bundled skills remain read-only; scripts and binary assets are never executed. Extra --skills-dir roots are read-only. No workspace skills are loaded automatically.'
+  'Skills are instruction-only standard SKILL.md files in this CLI’s app-wide local store. Metadata and selected text are sent to your provider when enabled. Creator drafts can be saved to the app-owned SQLite installed store after exact-content review. Auto assesses the exact skill for risk, and Manual and Skip permissions ask you; changes are available next turn. Plan and noninteractive launches cannot save. Legacy folders and bundled skills remain read-only; scripts and binary assets are never executed. Extra --skills-dir roots are read-only. No workspace skills are loaded automatically.'
 const MEMORY_COMMAND_HELP = `/memories list · show IDs, revisions and content
 /memories add TEXT · review a new saved memory
 /memories edit ID REVISION TEXT · review an edit to the displayed revision
@@ -1069,7 +1069,12 @@ export class TerminalIO implements ChatIO {
         request.currentRevision === 'new memory'
           ? 'new memory'
           : `revision ${request.currentRevision}`
-      this.write(`Approval required (${scope}): ${request.description}\n`)
+      const command = ['command_start', 'command_restart'].includes(request.call.name)
+      this.write(
+        command
+          ? `Approve command launch?\n${request.description}\n`
+          : `Approval required (${scope}): ${request.description}\n`,
+      )
       // Piped or queued text cannot grant approval for an action that has not been shown yet.
       if (!this.input.isTTY || !this.output.isTTY) {
         this.write('Denied: interactive approval is required\n')
