@@ -93,7 +93,7 @@ async function writer(t, { name = 'note_set', mode = 'manual', probability = 1, 
 }
 
 for (const name of ['note_set', 'workspace_create_text', 'workspace_edit_text']) {
-  for (const [mode, probability, expected] of [['manual', 1, 'human'], ['auto', 1, 'automatic'], ['auto', 0.5, 'human'], ['skip', 1, 'skip']]) {
+  for (const [mode, probability, expected] of [['manual', 1, 'human'], ['auto', 1, 'automatic'], ['auto', 0.01, 'human'], ['skip', 1, 'skip']]) {
     test(`${name} reports actual ${expected} review source in ${mode} mode (${probability})`, async t => {
       const { result, human, evaluations } = await writer(t, { name, mode, probability })
       assert.equal(result.success, true); assert.equal(result.reviewSource, expected)

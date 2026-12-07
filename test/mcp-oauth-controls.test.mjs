@@ -182,21 +182,27 @@ for (const protocol of ['legacy', '2026-07-28']) test(`${protocol} signed-in tem
   const { CliHost } = await import('../dist/host.js'), { FileSessionStore } = await import('../dist/conversation/session.js')
   const subject = await fixture(t, { protocol, templates: true }), signInIo = ioFixture([true, true])
   assert.equal(await subject.signIn(signInIo), true)
-  const operation = await subject.prepare('resourceTemplates'), approvals = []
+  const operation = await subject.prepare('resourceTemplates'), approvals = [], decisions = []
   assert.equal(operation.resourceUri, expandedUri)
   let rounds = 0, reviews = 0
   const host = await CliHost.create({ store: new FileSessionStore(join(subject.directory, 'sessions')), mcp: subject.manager,
     secrets: subject.secrets, settings: { provider: 'openai', model: 'owned-fixture' },
-    approve: async request => { approvals.push(request); return true },
+    approve: async request => { assert.equal(subject.effects.length, 0); approvals.push(request); return true },
     decisionReview: { canAutoReview: true, accountRevision: () => 'owned-fixture-account',
-      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate() { reviews++; throw new Error('MCP must remain human-reviewed') } },
-      ledger: { async upsert() { throw new Error('MCP must never enter Auto audit') } } },
+      provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
+        reviews++
+        return { model: 'gpt-6-luna', usage: { inputTokens: 1, outputTokens: 1 },
+          answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 0.01 })) }
+      } }, ledger: { async upsert(record) { decisions.push(record) } } },
     provider: { async generate() { return ++rounds === 1 ? { content: '', toolCalls: [{ id: 'owned-oauth-template', name: operation.call.name, arguments: operation.call.arguments }] }
       : { content: 'Owned OAuth template complete', toolCalls: [] } } } })
   t.after(() => host.shutdown()); host.setApprovalMode('auto')
   const completed = await host.send('Read the owned signed-in template')
-  assert.equal(completed.status, 'completed'); assert.equal(approvals.length, 1); assert.equal(reviews, 0)
+  assert.equal(completed.status, 'completed'); assert.equal(approvals.length, 1); assert.equal(reviews, 1)
   assert.equal(approvals[0].call.name, 'read_mcp_resource_template')
+  assert.deepEqual(approvals[0].call.arguments, operation.call.arguments)
+  assert.equal(approvals[0].autoReview.evaluation.outcome, 'deny')
+  assert.equal(decisions.at(-1).source, 'human-once')
   assert(approvals[0].description.includes(uriTemplate)); assert(approvals[0].description.includes(expandedUri))
   assert.equal(subject.effects.length, 1); assert.equal(subject.effects[0].method, 'resources/read')
   const { _meta, ...wireParams } = subject.effects[0].params
@@ -206,7 +212,7 @@ for (const protocol of ['legacy', '2026-07-28']) test(`${protocol} signed-in tem
   assert.match(JSON.stringify(completed.history), /OWNED_OAUTH_RESOURCE/)
   assert(JSON.stringify(host.conversationRecords.projection).includes(expandedUri))
   assert(host.conversationRecords.projection.outcomes.some(item => item.effect === 'unknown' && item.status === 'succeeded'))
-  clean([signInIo.approvals, approvals, completed.history, host.conversationRecords.projection])
+  clean([signInIo.approvals, approvals, decisions, completed.history, host.conversationRecords.projection])
   assert.equal(subject.oauthRequests.filter(item => item.method === 'POST').length, 1)
 })
 

@@ -64,7 +64,7 @@ test('background approval says session-owned and rejects foreground hard timeout
   await assert.rejects(f.workspace.start(call('bad-timeout', { timeoutMs: 5 }), f.context, f.signal), /omit timeoutMs/)
   assert.equal(f.inputs.length, 0)
   await f.workspace.start(call('bg'), f.context, f.signal)
-  assert.match(f.state.approvals[0].description, /BACKGROUND/)
+  assert.match(f.state.approvals[0].description, /Background · session-owned/)
   assert.match(f.state.approvals[0].description, /no hard runtime timeout/)
   assert.equal(f.state.approvals.length, 1)
 })

@@ -690,7 +690,7 @@ export class TrustedCommandWorkspace {
     const approval: ApprovalRequest = {
       call: structuredClone(call),
       currentRevision: command.digest,
-      description: `Executable: ${displayJSON(command.executable)}\nArguments: ${displayJSON(command.args)}\nWorking directory: ${displayJSON(command.cwd)}\n${command.background ? 'Background · runs after this turn' : `Foreground · hard timeout ${command.timeoutMs} ms`}\nRuns unsandboxed with your OS account’s file and network access, including outside the selected working directory.`,
+      description: `Executable: ${displayJSON(command.executable)}\nArguments: ${displayJSON(command.args)}\nWorking directory: ${displayJSON(command.cwd)}\n${command.background ? 'Background · session-owned · no hard runtime timeout' : `Foreground · hard timeout ${command.timeoutMs} ms`}\nRuns unsandboxed with your OS account’s file and network access, including outside the selected working directory.`,
     }
     check(
       approval.description.length <= 48 * 1024,
