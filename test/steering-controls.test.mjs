@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PassThrough } from 'node:stream'
 import { TerminalIO } from '../dist/terminal/terminal.js'
-import { AutoReviewController } from '../dist/permissions/auto-review.js'
+import { AUTO_REVIEW_MAX_CALLS, AutoReviewController } from '../dist/permissions/auto-review.js'
 import { setImmediate as tick } from 'node:timers/promises'
 
 test('interactive line input steers only outside fresh approval and retains rejected drafts', async t => {
@@ -39,16 +39,16 @@ test('piped input remains ordinary line sequencing and never opts into concurren
 })
 
 test('accepted steering changes the exact request without restoring review budget or old authority', async () => {
-  const captured = [], ledger = []
+  const captured = [], approvals = []
   let release, entered
   const pause = new Promise(resolve => { release = resolve }), started = new Promise(resolve => { entered = resolve })
   const controller = new AutoReviewController({ canAutoReview: true, accountRevision: () => 'owned-account',
-    ledger: { async upsert(record) { ledger.push(record) } },
+    ledger: { async upsert() {} },
     provider: { id: 'openai', model: 'gpt-6-luna', async evaluate(request) {
       captured.push(request); if (captured.length === 1) { entered(); await pause }
       return { model: 'gpt-6-luna', answers: request.policy.checks.map(check => ({ name: check.name, type: 'predicate', probability: 1 })),
         usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } }
-    } } }, [], async () => false)
+    } } }, [], async request => { approvals.push(request); return false })
   controller.beginTurn('owned-session', 'Set color blue'); controller.setMode('auto')
   const proposal = id => ({ approval: { call: { id, name: 'note_set', arguments: { key: 'color', value: 'blue', expectedRevision: 0 } },
     currentRevision: 0, description: 'Exact note' }, inputData: { before: null, after: 'blue' }, resourceRevisions: { note: 0 },
@@ -65,10 +65,16 @@ test('accepted steering changes the exact request without restoring review budge
   assert.equal(captured[1].snapshot.userRequest.text, 'Set color green')
   assert.equal(captured[1].snapshot.runId, captured[0].snapshot.runId)
   assert.notEqual(captured[1].snapshot.userRequest.id, captured[0].snapshot.userRequest.id)
+  for (let index = 2; index < AUTO_REVIEW_MAX_CALLS; index++) {
+    assert.equal(await execute(`remaining-${index}`), 1)
+  }
+  assert.equal(approvals.length, 0)
   controller.steer('Set color yellow')
-  await execute('c')
-  assert.equal(captured.length, 2, 'Steering cannot renew the two-call review budget')
-  assert.equal(commits, 1)
+  assert.equal(await execute('after-budget'), undefined)
+  assert.equal(captured.length, AUTO_REVIEW_MAX_CALLS, 'Steering cannot renew the review budget')
+  assert.deepEqual(approvals.map(request => request.call.id), ['after-budget'])
+  assert.equal(approvals[0].autoReview.evaluation.reasonCode, 'budget')
+  assert.equal(commits, AUTO_REVIEW_MAX_CALLS - 1)
   controller.endTurn()
 })
 
